@@ -23,7 +23,7 @@ if (!STAGES[save.stage]) save.stage = 0;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
 let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, V = { x: 1, y: 1, w: 18, h: 10 }, D = { x: 17, y: 11, k: .7, tall: false };
-const keys = new Set(); let padX = 0, padJ = false;
+const keys = new Set(); let padX = 0, padJ = false, tapJ = false; // tapJ: a jump pressed and let go between two frames still counts
 
 // ---- running a level ----
 function say(text, then) {
@@ -51,7 +51,7 @@ function attempt() {
     const spot = spots.sort((a, b) => near(a) - near(b))[0];
     if (save.idle > 2.5) opt.impatient = true; else if (spot && habit.length && near(spot) < 4) opt.teeth = [spot];
   }
-  s = Sim.create(room, at.l, opt); bits = bits.slice(-60); swirl = ouch = 0; mode = 'play'; laugh = 0;
+  s = Sim.create(room, at.l, opt); bits = bits.slice(-60); swirl = ouch = 0; tapJ = false; mode = 'play'; laugh = 0;
 }
 function hud() {
   $('level').textContent = run ? `Door ${run.doors + 1}` : (at.r === LAST ? 'Level\u00a01' : `Level\u00a0${at.r + 1}`) + ' again'.repeat(at.l + (at.r === LAST ? 1 : 0));
@@ -151,7 +151,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && mode === 'play') return attempt();
   if (e.code === 'KeyM') return $('music').click();
   if (e.code === 'KeyN') return $('sound').click();
-  if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(MAP[e.code]); hurry(); } }
+  if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(MAP[e.code]); if (MAP[e.code] === 'j') tapJ = true; hurry(); } }
 });
 addEventListener('keyup', e => keys.delete(MAP[e.code]));
 const hurry = () => { if (mode === 'dead' && timer > .22) timer = 9; }; // any press skips the wait after a death
@@ -162,7 +162,7 @@ const setPad = x => { padX = x; $('pad').children[0].classList.toggle('on', x < 
 const side = e => { const r = $('pad').getBoundingClientRect(); setPad(e.clientX < r.left + r.width / 2 ? -1 : 1); };
 $('pad').addEventListener('pointerdown', e => { $('pad').setPointerCapture(e.pointerId); side(e); hurry(); });
 $('pad').addEventListener('pointermove', e => { if (padX) side(e); }); // slide the thumb to turn round
-$('jump').addEventListener('pointerdown', e => { $('jump').setPointerCapture(e.pointerId); padJ = true; $('jump').classList.add('on'); hurry(); });
+$('jump').addEventListener('pointerdown', e => { $('jump').setPointerCapture(e.pointerId); padJ = tapJ = true; $('jump').classList.add('on'); hurry(); });
 for (const k of ['pointerup', 'pointercancel']) { $('pad').addEventListener(k, () => setPad(0)); $('jump').addEventListener(k, () => { padJ = false; $('jump').classList.remove('on'); }); }
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { keys.clear(); pause(); });
@@ -201,7 +201,7 @@ function frame(now) {
     while (debt >= Sim.DT && mode === 'play') {
       debt -= Sim.DT;
       let x = padX || (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); if (run && run.mirror) x = -x;
-      Sim.step(s, { x, j: padJ || keys.has('j') }); walk += Math.abs(s.p.vx) * Sim.DT; events();
+      Sim.step(s, { x, j: padJ || keys.has('j') || tapJ }); tapJ = false; walk += Math.abs(s.p.vx) * Sim.DT; events();
     }
   } else if (mode === 'dead') { timer += dt; iris = Math.min(1, iris + dt * 3); if (timer > .85) run && run.lives <= 0 ? finish() : attempt(); }
   else if (mode === 'clear') { timer += dt; s.p.x += (s.door.x + .5 - s.p.w / 2 - s.p.x) * Math.min(1, slow * 6); iris = Math.max(0, Math.min(1, 1 - (timer - beat()) * 2.6)); if (timer > beat() + .5) next(); }
