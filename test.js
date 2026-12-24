@@ -11,7 +11,7 @@ function key(s) { // two states with the same key count as one, so everything th
 }
 // How far there is still to go, round the edges and by way of the key if need be.
 function far(s) {
-  const b = s.twinDoor ? s.q : s.p, d = (a, c) => { let x = Math.abs(a.x - c.x); if (s.wrap) x = Math.min(x, 20 - x); return Math.hypot(x, (a.y - c.y) / (s.H > 11 ? .8 : 2)); }, k = s.lock && s.objs.find(o => o.k === 'key');
+  const b = s.twinDoor ? s.q : s.p, d = (a, c) => { let x = Math.abs(a.x - c.x); if (s.wrap) x = Math.min(x, 20 - x); return Math.hypot(x, (a.y - c.y) / (s.H > 11 ? .8 : 2)); }, k = s.lock && s.objs.find(o => o.k === 'key' || (o.k === 'anvil' && o.trig < 0));
   return k ? d(b, k) + d(k, s.door) : d(b, s.door);
 }
 function solve(room, loop, opt, cap = 250000) {

@@ -147,6 +147,7 @@ const Sim = (() => {
       const dx = nx - o.x, dy = ny - o.y;
       if (!dx && !dy) continue;
       const ox = o.x, oy = o.y; o.x = nx; o.y = ny;
+      if (o.k === 'anvil' && a === 1) { s.hasKey = true; s.lock = false; s.ev.push({ k: 'clang', o }); } // on the devil's head: he was sitting on the key
       if (o.k !== 'block') continue;
       for (const b of all) {
         if (b.ride === i && b.ground) { // carried along, unless the floor drops faster than you do

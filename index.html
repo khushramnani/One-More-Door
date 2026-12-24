@@ -35,6 +35,7 @@
   #title { background: none; place-items: start center; pointer-events: none; } #title > div { width: 100%; justify-items: center; } #title button { pointer-events: auto; }
   h1 { font-size: clamp(36px, 11vmin, 92px); color: var(--g); } .tall h1 { color: #fff; font-size: clamp(44px, 13vw, 92px); } #title .main { min-width: 190px; } #plot { color: var(--g); font-size: clamp(16px, 2.6vmin, 22px); text-wrap: balance; } .tall #plot { color: #fff; } #title .quiet { background: var(--g); }
   .tall .quiet { background: #ffffff24 !important; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pair button { padding: 10px 6px; }
   canvas.imp { position: static; display: block; width: 190px; height: 150px; margin: 0 auto -6px; }
   #world { position: fixed; inset: 0; } #map { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: #ff5d6c; } #land { position: relative; padding: 0; }
   .ground { position: absolute; left: 0; width: 100%; display: block; } .road { position: absolute; left: 0; top: 0; width: 100%; z-index: 30; pointer-events: none; fill: none; stroke-linecap: round; }
@@ -75,7 +76,8 @@
   <canvas class="imp"></canvas><h2>Giving up?</h2><p id="menuSay"></p>
   <button id="resume" class="main">Keep going</button>
   <button id="skip">Skip this one</button>
-  <button id="sound" class="quiet"></button>
+  <button id="hint" class="quiet">Tell me the trick</button>
+  <div class="pair"><button id="music" class="quiet"></button><button id="sound" class="quiet"></button></div>
   <button id="toMap" class="quiet">Map</button>
   <button id="quit" class="quiet">Back to the title</button>
 </div></div>
