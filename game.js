@@ -4,7 +4,7 @@ const STAGES = ROOMS.flatMap((room, r) => room.loops.map((_, l) => ({ r, l })));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const KEY = 'one-more-door';
 const LAST = ROOMS.length - 1;
-let save = { v: 4, won: {}, stage: 0, max: 0, deaths: 0, skips: 0, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
+let save = { v: 4, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
   if (old) { save = { ...save, ...old, v: 4 }; if (!old.v) { delete save.path; if (old.done) save.max = 21; save.stage = Math.min(old.done ? 21 : save.stage, 21); save.max = Math.min(save.max, 21); save.done = false; } // four rooms were added before the last one
@@ -96,7 +96,8 @@ function next() {
   const over = !STAGES[i] || STAGES[i].r !== at.r;
   if (over && roomDeaths !== null) { save.stars[at.r] = Math.max(save.stars[at.r] || 0, roomDeaths < 4 ? 3 : roomDeaths < 12 ? 2 : 1); }
   if (i === STAGES.length) { save.done = true; save.stage = 0; store(); return finish(); }
-  save.stage = i; save.max = Math.max(save.max, i); store(); over ? toMap(i, i - 1) : enter(STAGES[i]);
+  // seen: doors reached; max: how far without jumping ahead on the map
+  save.stage = i; save.seen[i] = 1; if (i === save.max + 1) save.max = i; store(); over ? toMap(i, i - 1) : enter(STAGES[i]);
 }
 // Forever loop: levels you have already beaten, in any order and sometimes back to front.
 function draw1() {
@@ -118,9 +119,10 @@ function finish() {
   $('copy').textContent = 'Copy my result'; show('end'); $('again').focus();
 }
 function show(id) { for (const k of ['title', 'menu', 'end', 'world']) $(k).hidden = k !== id; $('hud').hidden = $('say').hidden = !!id; touchUI(); }
+const begun = () => save.max || Object.keys(save.seen).length;
 function toTitle() {
   run = null; at = STAGES[save.stage]; look(); attempt(); mode = 'title'; mood = 'idle'; iris = 1; spin = 0; show('title'); Sound.hold(true);
-  $('play').textContent = save.max ? 'Keep going' : 'Play'; $('forever').hidden = Object.keys(save.won).length < 6;
+  $('play').textContent = begun() ? 'Keep going' : 'Play'; $('forever').hidden = Object.keys(save.won).length < 6;
   if (save.best) $('forever').textContent = `Forever loop, best ${save.best}`;
 }
 // The map. from = the stage just finished, so the little guy walks on to the next door.
@@ -167,7 +169,7 @@ for (const k of ['pointerup', 'pointercancel']) { $('pad').addEventListener(k, (
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { keys.clear(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-$('play').onclick = () => save.max ? toMap() : play(); // the first visit goes straight into the first level
+$('play').onclick = () => begun() ? toMap() : play(); // the first visit goes straight into the first level
 $('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('back').onclick = toTitle; $('toMap').onclick = () => toMap();
 $('forever').onclick = forever; $('again').onclick = forever; $('home').onclick = $('quit').onclick = toTitle;
 $('pause').onclick = pause; $('resume').onclick = resume;

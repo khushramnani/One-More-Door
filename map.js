@@ -2,7 +2,7 @@
 const WorldMap = (() => {
   const STEP = 92, HEAD = 150, FOOT = 40;
   let nodes = [], chosen = 0, onPick = () => {};
-  const open = (i, save) => save.done || i <= save.max;
+  const open = (i, save) => !nodes[i].l || save.seen[i] || i <= save.max; // every room is open; its 'again' doors have to be reached
   const starSvg = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}"><path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z"/></svg>`;
 
   function build(save, stages) {
@@ -18,8 +18,7 @@ const WorldMap = (() => {
       bottom = top;
     });
     const road = list => list.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = list[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join('');
-    const upto = nodes.filter((_, i) => open(i, save));
-    html += `<svg class="road" style="height:${H}px" viewBox="0 0 ${w} ${H}" aria-hidden="true"><path d="${road(nodes)}" stroke="#00000030" stroke-width="22"/><path d="${road(nodes)}" stroke="#ffffff70" stroke-width="12"/><path d="${road(upto)}" stroke="#fff" stroke-width="12"/></svg>`;
+    html += `<svg class="road" style="height:${H}px" viewBox="0 0 ${w} ${H}" aria-hidden="true"><path d="${road(nodes)}" stroke="#00000030" stroke-width="22"/><path d="${road(nodes)}" stroke="#fff" stroke-width="12"/></svg>`;
     html += nodes.map((n, i) => {
       const c = LOOKS[n.r], ok = open(i, save), stars = save.stars[n.r] || 0;
       return `<button class="node ${n.l ? 'stone' : 'gate'}" data-i="${i}" ${ok ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}${n.l ? ', again '.repeat(n.l) : ''}${ok ? '' : ', locked'}">${n.l ? 'again' : n.r + 1}</button>`
