@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One More Door</title>
+<meta name="claude:search" content="A troll platformer game. You run and jump to a door while the level, which has a face, cheats: floors fall, teeth pop up, doors run away, controls swap. Each door throws you back into the same level, which has learned how you play. Flat bright rooms cut into a dark living wall. Also called a rage game or trap platformer, in the spirit of Level Devil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, env(safe-area-inset-top)); --low: max(16px, env(safe-area-inset-bottom)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--g); color: #fff;
+    font: 700 17px/1.35 Nunito, "Trebuchet MS", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  [hidden] { display: none !important; }
+  h1, h2, #level { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; margin: 0; }
+  button { font: 800 17px/1.2 Nunito, "Trebuchet MS", sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; background: #fff; color: var(--g); cursor: pointer; }
+  button.main { background: var(--a); color: #1c0716; font: 400 24px/1 "Lilita One", "Arial Black", sans-serif; min-height: 60px; }
+  button.quiet { background: #ffffff24; color: #fff; }
+  button:active { transform: scale(.96); } button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #hud { position: fixed; top: var(--top); left: var(--side); right: var(--side); display: flex; align-items: center; gap: 14px; pointer-events: none; }
+  #level { font-size: 21px; flex: 1; } #deaths { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .slim#hud { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: start; } .slim #pause { grid-area: 1 / 2 / 3 / 3; } .slim #level, .slim #deaths { justify-self: start; background: var(--g); border-radius: 8px; padding: 3px 6px; margin-left: -6px; } .slim #level { width: min-content; min-width: 78px; } .slim #deaths { font-size: 15px; }
+  #pause { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
+  #say { position: fixed; pointer-events: none; display: flex; align-items: center; text-wrap: balance; line-height: 1.2; }
+  #say:empty { display: none; }
+  #say.beside { justify-content: flex-end; font-size: clamp(14px, 3.1vmin, 30px); } #say.above { justify-content: center; text-align: center; font-size: clamp(16px, 4.6vw, 24px); }
+  @media (min-height: 700px) { #pad, #jump { height: 140px !important; } #jump { width: 136px !important; } }
+  #pad, #jump { position: fixed; bottom: var(--low); height: 92px; border-radius: 24px; background: #ffffff1c; touch-action: none; display: flex; align-items: center; }
+  #pad { left: var(--side); width: 184px; } #pad i { flex: 1; display: grid; place-items: center; height: 100%; border-radius: 24px; } #pad i.on, #jump.on { background: #ffffff38; }
+  #jump { right: var(--side); width: 104px; justify-content: center; } #pad svg, #jump svg { width: 38px; fill: #fff; }
+  @media (max-height: 480px) { #pad { width: 144px; height: 78px; } #jump { width: 84px; height: 78px; } }
+  .sheet { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; padding: calc(var(--top) + 12px) var(--side) var(--low); background: color-mix(in srgb, var(--g) 94%, transparent); }
+  .sheet > div { display: grid; gap: 12px; width: min(100%, 350px); text-align: center; } .sheet p { margin: 0; } .sheet h2 { font-size: 38px; }
+  #title { background: none; place-items: start center; pointer-events: none; } #title > div { width: 100%; justify-items: center; } #title button { pointer-events: auto; }
+  h1 { font-size: clamp(36px, 11vmin, 92px); color: var(--g); } .tall h1 { color: #fff; font-size: clamp(44px, 13vw, 92px); } #title .main { min-width: 190px; } #plot { color: var(--g); font-size: clamp(16px, 2.6vmin, 22px); text-wrap: balance; } .tall #plot { color: #fff; } #title .quiet { background: var(--g); }
+  .tall .quiet { background: #ffffff24 !important; }
+  canvas.imp { position: static; display: block; width: 190px; height: 150px; margin: 0 auto -6px; }
+  #world { position: fixed; inset: 0; } #map { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: #ff5d6c; } #land { position: relative; padding: 0; }
+  .ground { position: absolute; left: 0; width: 100%; display: block; } .road { position: absolute; left: 0; top: 0; width: 100%; z-index: 30; pointer-events: none; fill: none; stroke-linecap: round; }
+  #land h3 { position: absolute; z-index: 31; margin: 0; max-width: 36%; font: 400 clamp(20px, 5vw, 32px)/1 "Lilita One", "Arial Black", sans-serif; text-wrap: balance; }
+  .node { position: absolute; z-index: 32; transform: translate(-50%, -50%); padding: 0; background: var(--k); color: var(--c); border: 6px solid var(--c); font: 400 28px/1 "Lilita One", "Arial Black", sans-serif; }
+  .gate { width: 66px; height: 84px; border-radius: 33px 33px 8px 8px; } .stone { width: 72px; min-height: 44px; border-width: 4px; border-radius: 22px; font-size: 17px; }
+  .node:disabled { cursor: default; color: #ffffff90; } .node:active { transform: translate(-50%, -50%) scale(.94); } .node.now { box-shadow: 0 0 0 6px #fff; }
+  .stars { padding: 1px 7px 5px; border-radius: 14px; position: absolute; z-index: 33; transform: translateX(-50%); display: flex; pointer-events: none; } .stars svg { width: 20px; fill: #ffffff40; } .stars .on { fill: #fff; } .stars svg:nth-child(2) { margin-top: 4px; }
+  #me { position: absolute; z-index: 40; width: 58px; height: 46px; transform: translate(-50%, -100%); pointer-events: none; transition: left .7s ease-in-out, top .7s ease-in-out; } #me svg { display: block; width: 100%; overflow: visible; }
+  #me.hop svg { animation: hop .35s ease-out 2; } @keyframes hop { 50% { transform: translateY(-26px); } }
+  #back { position: absolute; z-index: 5; top: var(--top); left: var(--side); background: var(--g); color: #fff; }
+  #panel { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 720px); display: flex; align-items: center; gap: 12px; padding: 12px var(--side) calc(var(--low) - 2px); background: var(--g); border-radius: 24px 24px 0 0; }
+  #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 14px; opacity: .85; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
+  @media (max-width: 480px) { #panel { flex-wrap: wrap; } #go { width: 100%; } #panel .imp { width: 96px; height: 84px; } }
+  @media (prefers-reduced-motion: reduce) { #me { transition: none; } #me.hop svg { animation: none; } }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Game"></canvas>
+<div id="hud"><div id="level"></div><div id="deaths"></div><button id="pause" class="quiet" aria-label="Pause"><svg width="18" height="18" fill="#fff"><rect x="2" width="5" height="18" rx="2"/><rect x="11" width="5" height="18" rx="2"/></svg></button></div>
+<div id="say" aria-live="polite"></div>
+<div id="pad" hidden><i><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></i></div>
+<div id="jump" hidden><svg viewBox="0 0 24 24"><path d="M3 17h18L12 4z"/></svg></div>
+
+<div id="title" class="sheet"><div>
+  <h1>One More Door</h1>
+  <p id="plot">The devil stole your front door. Go and get it back.</p>
+  <button id="play" class="main">Play</button>
+  <button id="forever" class="quiet" hidden>Forever loop</button>
+</div></div>
+<div id="world" hidden>
+  <div id="map"><div id="land"></div></div>
+  <button id="back">Title</button>
+  <div id="panel"><canvas class="imp"></canvas><div><p id="tale"></p><p id="goal"></p></div><button id="go" class="main">Play</button></div>
+</div>
+<div id="menu" class="sheet" hidden><div>
+  <canvas class="imp"></canvas><h2>Giving up?</h2><p id="menuSay"></p>
+  <button id="resume" class="main">Keep going</button>
+  <button id="skip">Skip this one</button>
+  <button id="sound" class="quiet"></button>
+  <button id="toMap" class="quiet">Map</button>
+  <button id="quit" class="quiet">Back to the title</button>
+</div></div>
+<div id="end" class="sheet" hidden><div>
+  <canvas class="imp" data-mood="laugh"></canvas><p id="endTop"></p><h2 id="endName"></h2><p id="endWhy"></p><dl id="endList"></dl>
+  <button id="again" class="main"></button>
+  <button id="copy">Copy my result</button>
+  <button id="home" class="quiet">Back to the title</button>
+</div></div>
+<script src="sim.js"></script>
+<script src="levels.js"></script>
+<script src="audio.js"></script>
+<script src="imp.js"></script>
+<script src="map.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

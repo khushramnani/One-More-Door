@@ -1,0 +1,350 @@
+// Drawing, input, menus and the loop. Rules live in sim.js, levels in levels.js.
+const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+const STAGES = ROOMS.flatMap((room, r) => room.loops.map((_, l) => ({ r, l })));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const KEY = 'one-more-door';
+const LAST = ROOMS.length - 1;
+let save = { v: 3, won: {}, stage: 0, max: 0, deaths: 0, skips: 0, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, mute: false, done: false };
+try {
+  const old = JSON.parse(localStorage.getItem(KEY));
+  if (old) { save = { ...save, ...old, v: 3 }; if (!old.v) { delete save.path; if (old.done) save.max = 21; save.stage = Math.min(old.done ? 21 : save.stage, 21); save.max = Math.min(save.max, 21); save.done = false; } // four rooms were added before the last one
+    if (!(old.v >= 3)) { // eleven more went in before it: what was room 12 (doors 33 to 36) is now room 23 (doors 66 to 69)
+      const at = i => i > 32 ? i + 33 : i, was = save.done ? 37 : save.max; save.won = {}; for (let i = 0; i < was; i++) save.won[at(i)] = 1;
+      for (const k of ['stars', 'paths', 'habits']) { save[k] = { ...save[k] }; if (save[k][11]) { save[k][22] = save[k][11]; delete save[k][11]; } }
+      save.stage = save.done ? 33 : at(save.stage); save.max = save.done ? 69 : at(save.max); // finished before? the new rooms are waiting
+    } }
+} catch {}
+if (!STAGES[save.stage]) save.stage = 0;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
+
+let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, V = { x: 1, y: 1, w: 18, h: 10 }, D = { x: 17, y: 11, k: .7, tall: false };
+const keys = new Set(); let padX = 0, padJ = false;
+
+// ---- running a level ----
+function say(text, then) { lastSay = text; $('say').textContent = text; later = then ? { text: then, t: 1.5 } : null; }
+function look() {
+  const p = LOOKS[at.r], st = document.documentElement.style;
+  st.setProperty('--b', p[0]); st.setProperty('--g', p[2]); st.setProperty('--a', p[3]);
+  Sound.mood([0, 2, -2, 3, 5, -4, 1, 7, -7, 4, -1, -3, 6, 8, 3, -2, -6, 9, 2, -4, 4, 1, -5][at.r]);
+}
+function enter(stage, fresh = true) {
+  const lucky = tries === 0 && at && !run && mode === 'clear' && at.l < stage.l; at = stage; if (fresh) tries = 0;
+  if (!run && !at.l) roomDeaths = 0; // stars count a whole room, from its first door
+  spin = ROOMS[at.r].loops[at.l].view === 'flip' ? Math.PI : 0;
+  look(); attempt(); layout(); cam = camTo(); iris = 0; irisAt = [s.p.x + .3, s.p.y + .4];
+  const line = ROOMS[at.r].loops[at.l].say; lucky ? say(pick(['First try? Fine.', 'Lucky.', 'Hm. I was not looking.', 'Beginner. Luck.']), line) : say(line); mood = lucky ? 'sulk' : 'idle'; hud();
+}
+function attempt() {
+  const room = ROOMS[at.r], def = room.loops[at.l], opt = {};
+  if (def.ghost && !run && save.paths[at.r]) { opt.ghost = save.paths[at.r]; opt.ghostDelay = 1 + Math.min(1.5, tries * .15); } // your old self gets slower if it keeps winning
+  if (def.grudge) { // grow teeth where they like to land, or hurry them along if they dawdle
+    const habit = save.habits[at.r] || [], spots = Sim.spots(room, at.l), near = p => Math.min(9, ...habit.map(h => Math.abs(h[0] - p[0]) + Math.abs(h[1] - p[1])));
+    const spot = spots.sort((a, b) => near(a) - near(b))[0];
+    if (save.idle > 2.5) opt.impatient = true; else if (spot && habit.length && near(spot) < 4) opt.teeth = [spot];
+  }
+  s = Sim.create(room, at.l, opt); bits = bits.slice(-60); swirl = 0; mode = 'play'; laugh = 0;
+}
+function hud() {
+  $('level').textContent = run ? `Door ${run.doors + 1}` : (at.r === LAST ? 'Level\u00a01' : `Level\u00a0${at.r + 1}`) + ' again'.repeat(at.l + (at.r === LAST ? 1 : 0));
+  $('deaths').textContent = run ? `${run.lives} ${run.lives === 1 ? 'life' : 'lives'}` : `${save.deaths} ${save.deaths === 1 ? 'death' : 'deaths'}`;
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function died(cause) {
+  const def = ROOMS[at.r].loops[at.l], p = s.p;
+  mode = 'dead'; timer = 0; freeze = .07; shake = .35; mood = 'laugh'; tries++; if (roomDeaths !== null) roomDeaths++; fell = [p.x + .3, Math.min(p.y, 10) + .4];
+  save.deaths++; save.causes[cause] = (save.causes[cause] || 0) + 1; if (run) run.lives--;
+  burst(p.x + .3, p.y + .4, 16, LOOKS[at.r][2]); burst(p.x + .3, p.y + .4, 6, LOOKS[at.r][3]);
+  const bitten = cause === 'teeth' && s.objs.some(o => o.grudge && o.trig >= 0 && Math.abs(o.x - p.x) < 1.3);
+  const near = Math.hypot(p.x - s.door.x, p.y - s.door.y) < 2.6;
+  const told = !run && tries >= 8 && tries % 2 === 0; // enough is enough: say the answer
+  let line = told ? def.tip : bitten ? 'You always land there. I took notes.' : cause === 'drop' ? 'You were taking too long. I got bored.'
+    : cause === 'self' && tries < 3 ? `Killed by yourself. That is ${save.causes.self} times now.`
+    : near && tries % 3 === 2 ? pick(['So close. I could smell the hinges.', 'You touched it with your heart.', 'One step. ONE.'])
+    : s.t < 1.3 && tries % 4 === 3 ? pick(['That was quick.', 'New record.', 'Did you even start?'])
+    : !run && tries % 7 === 0 ? `That is ${tries} tries on this one. Watch my eyes.` : def.dead[(tries - 1) % def.dead.length];
+  if (!told && line === lastSay && def.dead.length > 1) line = pick(def.dead.filter(d => d !== line));
+  say(line); hud(); store();
+}
+function cleared() {
+  mode = 'clear'; timer = 0; irisAt = [s.door.x + .5, s.door.y];
+  if (s.lands.length) save.habits[at.r] = s.lands.slice(-6);
+  save.idle = s.idle;
+  if (!run) save.paths[at.r] = s.path.slice(0, 900);
+  mood = 'shock'; burst(s.door.x + .5, s.door.y, 26, LOOKS[at.r][3]); burst(s.door.x + .5, s.door.y, 14, '#fff');
+}
+function next() {
+  if (run) { run.doors++; save.best = Math.max(save.best, run.doors); if (run.doors % 5 === 0) run.lives++; store(); return enter(draw1()); }
+  const i = STAGES.indexOf(at) + 1; if (mode === 'clear') save.won[i - 1] = 1;
+  const over = !STAGES[i] || STAGES[i].r !== at.r;
+  if (over && roomDeaths !== null) { save.stars[at.r] = Math.max(save.stars[at.r] || 0, roomDeaths < 4 ? 3 : roomDeaths < 12 ? 2 : 1); }
+  if (i === STAGES.length) { save.done = true; save.stage = 0; store(); return finish(); }
+  save.stage = i; save.max = Math.max(save.max, i); store(); over ? toMap(i, i - 1) : enter(STAGES[i]);
+}
+// Forever loop: levels you have already beaten, in any order and sometimes back to front.
+function draw1() {
+  const pool = STAGES.filter((x, i) => save.won[i] && !run.last.includes(x)), x = pick(pool);
+  run.last = [...run.last, x].slice(-3); run.mirror = Math.random() < .5; return x;
+}
+function finish() {
+  const c = Object.entries(save.causes).sort((a, b) => b[1] - a[1])[0] || ['none', 0];
+  const WHO = { pit: ['Floor truster', 'You believed in floors. Repeatedly.'], teeth: ['Chew toy', 'Mostly eaten in small bites.'], squash: ['Pancake', 'You never did look up.'], door: ['Door taster', 'You tried them all. They tried you too.'],
+    self: ['Own worst enemy', 'Nobody beat you as often as you did.'], mouth: ['Slow snack', 'It was behind you the whole time.'], drop: ['Professional waiter', 'You stood still. In here.'], stare: ['Bad liar', 'You cannot keep still. You cannot even pretend.'], twin: ['Terrible twin', 'You looked after yourself. Only yourself.'], key: ['Finger food', 'You will pick up anything.'],
+    none: ['Suspicious', 'Not one death. I am checking the tape.'] };
+  const NAMES = { pit: 'Swallowed by the floor', teeth: 'Bitten', squash: 'Squashed', door: 'Eaten by a door', self: 'Killed by yourself', mouth: 'Chewed from behind', drop: 'Bored me to death', stare: 'Caught moving', twin: 'Lost the twin', key: 'Bitten by a key' };
+  mode = 'end'; Sound.play(run ? 'die' : 'win'); Sound.hold(true);
+  $('endTop').textContent = run ? `The loop got you after ${run.doors} ${run.doors === 1 ? 'door' : 'doors'}. Your best is ${save.best}.` : 'Fine. Have your door back. I kept the key. You are a:';
+  $('endName').textContent = run ? `${run.doors} ${run.doors === 1 ? 'door' : 'doors'}` : WHO[c[0]][0]; $('endWhy').textContent = run ? pick(['So close to nothing.', 'There was always one more.', 'I can do this for ever. Can you?']) : WHO[c[0]][1];
+  const rows = [['Deaths', save.deaths], ...Object.entries(save.causes).sort((a, b) => b[1] - a[1]).map(([k, n]) => [NAMES[k], n]), ...(save.skips ? [['Skipped', save.skips]] : [])];
+  $('endList').replaceChildren(...(run ? [] : rows).flatMap(([k, n]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = n; return [a, b]; }));
+  $('again').textContent = run ? 'One more try' : 'One more door';
+  $('copy').textContent = 'Copy my result'; show('end'); $('again').focus();
+}
+function show(id) { for (const k of ['title', 'menu', 'end', 'world']) $(k).hidden = k !== id; $('hud').hidden = $('say').hidden = !!id; touchUI(); }
+function toTitle() {
+  run = null; at = STAGES[save.stage]; look(); attempt(); mode = 'title'; mood = 'idle'; iris = 1; spin = 0; show('title'); Sound.hold(true);
+  $('play').textContent = save.max ? 'Keep going' : 'Play'; $('forever').hidden = Object.keys(save.won).length < 6;
+  if (save.best) $('forever').textContent = `Forever loop, best ${save.best}`;
+}
+// The map. from = the stage just finished, so the little guy walks on to the next door.
+function toMap(i = save.stage, from = null) {
+  run = null; mode = 'map'; Sound.start(); Sound.hold(false); show('world'); mood = 'idle';
+  WorldMap.show(save, STAGES, i, from, i => {
+    const { r, l } = STAGES[i], c = LOOKS[r], st = document.documentElement.style, n = save.stars[r] || 0; at = STAGES[i]; look();
+    $('tale').textContent = ROOMS[r].tale; $('goal').textContent = l ? `${ROOMS[r].name}, ${'again '.repeat(l).trim()}` : n === 3 ? `${ROOMS[r].name}. Three stars. Show-off.` : n ? `${ROOMS[r].name}. Fewer than ${n === 1 ? 12 : 4} deaths gets ${n + 1} stars.` : `${ROOMS[r].name}. Fewer than 4 deaths gets 3 stars.`;
+  });
+  $('go').focus({ preventScroll: true });
+}
+function play(stage) { run = null; roomDeaths = null; Sound.start(); Sound.hold(false); enter(stage || STAGES[save.stage]); show(null); }
+function forever() { run = { doors: 0, lives: 3, last: [], mirror: false }; Sound.start(); Sound.hold(false); enter(draw1()); show(null); }
+function pause() {
+  if (mode !== 'play' && mode !== 'dead') return;
+  if (mode === 'dead') attempt();
+  mode = 'pause'; Sound.hold(true); show('menu'); $('skip').hidden = !!run;
+  $('menuSay').textContent = tries > 4 ? `${tries} deaths here. Hint: my eyes look at what is about to get you.` : 'No shame. Some shame.';
+  $('resume').focus();
+}
+function resume() { mode = 'play'; show(null); Sound.hold(false); keys.clear(); padX = 0; padJ = false; document.activeElement.blur(); }
+
+// ---- input ----
+const MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'j', KeyW: 'j', Space: 'j' };
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') return mode === 'pause' ? resume() : pause();
+  if (['title', 'pause', 'end', 'map'].includes(mode)) return; // buttons handle their own keys
+  if (e.code === 'KeyR' && mode === 'play') return attempt();
+  if (e.code === 'KeyM') return $('sound').click();
+  if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(MAP[e.code]); hurry(); } }
+});
+addEventListener('keyup', e => keys.delete(MAP[e.code]));
+const hurry = () => { if (mode === 'dead' && timer > .22) timer = 9; }; // any press skips the wait after a death
+let touch = matchMedia('(pointer: coarse)').matches;
+function touchUI() { $('pad').hidden = $('jump').hidden = !touch || ['title', 'pause', 'end', 'map'].includes(mode); layout(); }
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch) { touch = true; touchUI(); } });
+const setPad = x => { padX = x; $('pad').children[0].classList.toggle('on', x < 0); $('pad').children[1].classList.toggle('on', x > 0); };
+const side = e => { const r = $('pad').getBoundingClientRect(); setPad(e.clientX < r.left + r.width / 2 ? -1 : 1); };
+$('pad').addEventListener('pointerdown', e => { $('pad').setPointerCapture(e.pointerId); side(e); hurry(); });
+$('pad').addEventListener('pointermove', e => { if (padX) side(e); }); // slide the thumb to turn round
+$('jump').addEventListener('pointerdown', e => { $('jump').setPointerCapture(e.pointerId); padJ = true; $('jump').classList.add('on'); hurry(); });
+for (const k of ['pointerup', 'pointercancel']) { $('pad').addEventListener(k, () => setPad(0)); $('jump').addEventListener(k, () => { padJ = false; $('jump').classList.remove('on'); }); }
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { keys.clear(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('play').onclick = () => save.max ? toMap() : play(); // the first visit goes straight into the first level
+$('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('back').onclick = toTitle; $('toMap').onclick = () => toMap();
+$('forever').onclick = forever; $('again').onclick = forever; $('home').onclick = $('quit').onclick = toTitle;
+$('pause').onclick = pause; $('resume').onclick = resume;
+$('skip').onclick = () => { save.skips++; delete save.paths[at.r]; roomDeaths = null; resume(); next(); };
+const soundText = () => { $('sound').textContent = save.mute ? 'Sound is off' : 'Sound is on'; };
+$('sound').onclick = () => { save.mute = !save.mute; Sound.mute(save.mute); soundText(); store(); };
+$('copy').onclick = async () => {
+  const text = run ? `One More Door: I got through ${run.doors} doors in the forever loop.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`;
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; }
+};
+
+// ---- the loop ----
+let last = 0, debt = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  clock += dt; portraits();
+  if (mode === 'pause' || mode === 'map' || mode === 'end') return;
+  if (later && mode === 'play' && (later.t -= dt) < 0) { say(later.text); mood = 'idle'; }
+  shake = Math.max(0, shake - dt); laugh = mode === 'dead' ? Math.min(1, laugh + dt * 9) : Math.max(0, laugh - dt * 9); if (mode === 'play' && mood === 'laugh') mood = 'idle';
+  const def = ROOMS[at.r].loops[at.l], lit = !def.dark || mode === 'title' || (def.dark === 2 && s.still > .12); dim += ((lit ? 0 : 1) - dim) * Math.min(1, dt * (lit ? 14 : 7));
+  const turn = def.view === 'flip' ? Math.PI : def.view === 'jump' ? s.jumps * Math.PI : def.view === 'tilt' ? (calm.matches ? .1 : Math.sin(clock * 1.3) * .17) : 0; spin += (turn - spin) * Math.min(1, dt * 11); squish *= .82; swirl = Math.max(0, swirl - dt * 1.5);
+  for (const b of bits) { b.vy += 30 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; } bits = bits.filter(b => b.life > 0);
+  if (freeze > 0) { freeze -= dt; return paint(); }
+  cam += (camTo() - cam) * Math.min(1, dt * 9);
+  if (mode === 'play') {
+    iris = Math.min(1, iris + dt * 3); debt += dt;
+    while (debt >= Sim.DT && mode === 'play') {
+      debt -= Sim.DT;
+      let x = padX || (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); if (run && run.mirror) x = -x;
+      Sim.step(s, { x, j: padJ || keys.has('j') }); walk += Math.abs(s.p.vx) * Sim.DT; events();
+    }
+  } else if (mode === 'dead') { timer += dt; iris = Math.min(1, iris + dt * 3); if (timer > .85) run && run.lives <= 0 ? finish() : attempt(); }
+  else if (mode === 'clear') { timer += dt; iris = Math.max(0, 1 - timer * 2.6); if (timer > .5) next(); }
+  paint();
+}
+function events() {
+  for (const e of s.ev.splice(0)) {
+    Sound.play(e.k);
+    if (e.k === 'die') died(e.cause); else if (e.k === 'clear') cleared();
+    else if (e.k === 'trap' && e.o.heavy) setTimeout(() => { if (mode === 'play' || mode === 'dead') { shake = .2; Sound.play('slam'); } }, 180);
+    else if (e.k === 'mod') swirl = e.o.set.wind ? 0 : 1; else if (e.k === 'press') { shake = .15; say(pick(['You pressed it.', 'Of course you did.', 'What did I say?'])); } else if (e.k === 'key') { burst(s.p.x + .3, s.p.y + .3, 12, LOOKS[at.r][3]); say('A key. How exciting for you.'); } else if (e.k === 'locked') say('Locked. It said so on the padlock.');
+    else if (e.k === 'boing') squish = -.35; else if (e.k === 'size') burst(s.p.x + s.p.w / 2, s.p.y + s.p.h / 2, 10, '#fff'); else if (e.k === 'jump') squish = .3; else if (e.k === 'land') { squish = -.3; burst(s.p.x + .3, s.p.y + .8, 4, '#ffffffaa'); }
+    else if (e.k === 'poof') { burst(e.o.x + .5, e.o.y, 18, '#fff'); say('That one was painted on.'); } else if (e.k === 'flee') say(pick(e.key ? ['Keys have legs.', 'Not that easy.'] : ['Too slow.', 'It does that.', 'Other way.']));
+    else if (e.k === 'ghost' && !tries) say('There you are. And there you are.');
+  }
+}
+function burst(x, y, n, c) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 2 + Math.random() * 7; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, r: .06 + Math.random() * .12, c, life: .4 + Math.random() * .5 }); } }
+
+// ---- drawing, in tile units ----
+function layout() {
+  const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr; dpr = Math.min(2, devicePixelRatio || 1); // whole pixels keep the walls seamless
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const tall = h > w * .95, low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84), top = low ? 4 : slim ? 10 : 54, home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, words = home ? 200 : 78;
+  $('hud').classList.toggle('slim', slim); // slim: counters go in the side margins so the room can be taller
+  V = mode !== 'title' && s && s.wrap ? { x: 0, y: 0, w: 20, h: 11 } : { x: 1, y: 1, w: 18, h: 10 }; // rooms without edges show their outermost tiles too
+  T = Math.floor(Math.min(w / (V.w + .3), tall ? h * .5 / V.h : (h - top - 4) / (V.h + 1.5)) * dpr) / dpr; ox = px((w - 20 * T) / 2);
+  oy = px(top - V.y * T + (tall ? 0 : Math.max(0, h - top - (V.h + 1.5) * T) / 2));
+  const st = $('say').style, floor = oy + 11 * T; $('say').className = tall ? 'above' : 'beside';
+  if (tall) { // phones: the devil gets everything between the room and the buttons
+    const free = h - keys - floor - words, k = Math.max(20, Math.min(w / 5.6, free / 4.3)); D = { x: (w / 2 - ox) / T, y: (floor + words + (free - 4.05 * k) / 2 + 2.3 * k - oy) / T, k: k / T, tall };
+    const by = oy + D.y * T - 2.35 * k; Object.assign(st, { left: '16px', right: '16px', top: 'auto', bottom: h - by + 10 + 'px', width: 'auto', maxHeight: 'none' });
+  } else { // otherwise he sits in the floor on the right, and grows when he laughs
+    D = { x: 17.05, y: 11, k: .72, tall }; const left = low && touch ? Math.max(ox + T, 176) : ox + T;
+    Object.assign(st, { left: left + 'px', right: 'auto', width: ox + 13.4 * T - left + 'px', top: oy + 11.08 * T + 'px', bottom: 'auto', maxHeight: 1.36 * T + 'px' });
+  }
+  $('title').style.paddingTop = (tall ? floor + 14 : oy + 1.5 * T) + 'px'; $('title').classList.toggle('tall', tall);
+}
+const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+const round = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+const dot = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+function fangs(x, y, w, h, up, n = Math.round(w * 2.5)) {
+  const b = w / n, base = up ? y + h : y, tip = up ? y : y + h;
+  for (let i = 0; i < n; i++) {
+    const a = x + i * b, m = a + b / 2;
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(a, base); g.quadraticCurveTo(a + b * .2, (base + tip) / 2, m, tip); g.quadraticCurveTo(a + b * .8, (base + tip) / 2, a + b, base); g.fill();
+    g.fillStyle = '#0002'; g.beginPath(); g.moveTo(m, base); g.lineTo(m, tip); g.quadraticCurveTo(a + b * .8, (base + tip) / 2, a + b, base); g.fill();
+  }
+}
+function door(d, c) {
+  const y = d.y - .9 - (d.hop || 0) * 1.3;
+  g.save(); g.translate(d.x + .5, y + 1.9); if (d.hop) g.rotate(Math.sin(clock * 40) * .1);
+  if (d.hop) for (const k of [-1, 1]) round(k * .22 - .07, -.1, .14, .4 + Math.sin(clock * 40 + k) * .12, .06, c[2]);
+  g.fillStyle = c[2]; g.beginPath(); g.roundRect(-.5, -1.95, 1, 1.95, [.5, .5, 0, 0]); g.fill();
+  g.fillStyle = c[3]; g.beginPath(); g.roundRect(-.39, -1.83, .78, 1.83, [.39, .39, 0, 0]); g.fill();
+  g.fillStyle = '#0002'; g.beginPath(); g.roundRect(-.39, -1.83, .24, 1.83, [.39, 0, 0, 0]); g.fill();
+  round(-.06, -1.45, .3, .42, .14, '#ffffffb0'); dot(.23, -.82, .07, c[2]); g.restore();
+}
+function keyShape(o, c) {
+  const y = o.y - (o.hop || 0) * 1.2 + Math.sin(clock * 3) * .06; g.strokeStyle = c[3]; g.lineWidth = .16; g.lineCap = 'round';
+  if (o.hop) for (const k of [.45, .75]) round(o.x + k, y + .6, .08, .3, .03, c[2]);
+  g.beginPath(); g.arc(o.x + .24, y + .5, .2, 0, 7); g.moveTo(o.x + .46, y + .5); g.lineTo(o.x + .98, y + .5); g.moveTo(o.x + .78, y + .5); g.lineTo(o.x + .78, y + .7); g.moveTo(o.x + .96, y + .5); g.lineTo(o.x + .96, y + .72); g.stroke(); dot(o.x + .24, y + .5, .07, '#fff');
+}
+function padlock(d, c) {
+  g.strokeStyle = '#fff'; g.lineWidth = .1; g.beginPath(); g.arc(d.x + .5, d.y - .02, .17, Math.PI, 0); g.stroke(); round(d.x + .24, d.y - .02, .52, .42, .08, '#fff'); dot(d.x + .5, d.y + .16, .07, c[2]);
+}
+function guy(x, y, body, eye, o) {
+  const w = o.w || .6, h = o.h || .8; g.save(); g.translate(x + w / 2, y + (o.grav < 0 ? 0 : h)); g.scale(w / .6, h / .8 * (o.grav < 0 ? -1 : 1));
+  const q = o.squish || 0; g.scale((o.face || 1) * (1 - q * .5), 1 + q);
+  const sw = o.air ? .5 : Math.sin(o.walk * 3.2) * (o.moving ? 1 : 0);
+  for (const k of [-1, 1]) round(k * .14 - .06 + sw * k * .09, -.2, .13, .2 - Math.max(0, sw * k) * .06, .05, body);
+  round(-.31, -.88, .62, .75, .24, body);
+  if (o.scarf) { round(-.32, -.44, .64, .13, .06, o.scarf); const f = Math.sin(clock * 14) * .06; g.fillStyle = o.scarf; g.beginPath(); g.moveTo(-.26, -.42); g.quadraticCurveTo(-.5, -.5 + f, -.72, -.36 + f * 2); g.lineTo(-.66, -.22 + f); g.quadraticCurveTo(-.45, -.36 + f, -.26, -.31); g.fill(); }
+  for (const k of [.0, .22]) { dot(k, -.62, .115, eye); dot(k + .035, -.61, .055, o.pupil || '#111'); }
+  g.restore();
+}
+function solids(c) {
+  for (let y = Math.max(0, Math.floor(cam)); y < Math.min(s.H, cam + 12); y++) for (let x = 0; x < 20; x++) if (s.grid[y][x] === '#') {
+    let n = 1; while (x + n < 20 && s.grid[y][x + n] === '#') n++;
+    rect(x - .01, y - .01, n + .02, 1.03, c[2]); x += n - 1;
+  }
+  for (const o of s.objs) if (o.k === 'block' && (!o.hid || o.seen)) rect(o.x - .01, o.y - .01, o.w + .02, o.h + .02, o.hid ? c[3] : c[2]);
+    else if (o.k === 'paint') { g.globalAlpha = o.seen ? .25 : 1; rect(o.x - .01, o.y - .01, o.w + .02, o.h + .02, c[2]); g.globalAlpha = 1; }
+}
+const camTo = () => s.H > 11 ? Math.max(0, Math.min(s.H - 11, s.p.y - 6)) : 0; // tall rooms follow the player up and down
+function hills(c) {
+  const sun = [15.5 - at.l * 1.2, 3 + at.l * 1.1];
+  dot(...sun, 1.5, '#ffffff66'); dot(...sun, 1.1, '#fffc');
+  for (let i = 0; i < 3; i++) { const x = (i * 8 + clock * .25 * (1 + i * .3)) % 25 - 3, y = 2.3 + i * 1.1; g.fillStyle = '#ffffff50'; g.beginPath(); g.roundRect(x, y, 2.6, .5, .25); g.roundRect(x + .5, y - .35, 1.3, .6, .3); g.fill(); }
+  const ridge = (a, h, k, o) => { g.globalAlpha = o; g.fillStyle = c[1]; g.beginPath(); g.moveTo(0, 11); for (let x = 0; x <= 20; x += .5) g.lineTo(x, h + Math.sin(x * k + at.r * 2 + h) * a + Math.sin(x * k * 2.3) * .25); g.lineTo(20, 11); g.fill(); g.globalAlpha = 1; };
+  ridge(1.3, 5.7, .55, .55);
+  for (const [x, k, o] of [[4.2, .026, .5], [11.6, .036, .62]]) { // the room's landmark, faded into the hills so it never looks like a trap
+    g.save(); g.translate(x, 7.9); g.scale(k, k); for (const [q, d] of markPaths[at.r]) { g.fillStyle = mix(c[1], tint(q, c), q === 'd' ? .34 : .2); g.globalAlpha = o; g.fill(d); } g.restore();
+  }
+  ridge(.7, 7.7, .8, 1);
+  g.globalAlpha = at.l * .14; rect(0, 0, 20, 11, c[2]); g.globalAlpha = 1;
+}
+function face(c) { // he glances at the trap you are about to walk into
+  const p = s.p, up = s.objs.find(o => !o.gone && o.k !== 'mod' && ((o.on && o.trig < 0) || (['paint', 'button', 'bottle'].includes(o.k) && !o.seen && !s.pressed) || o.bite) && s.fled >= (o.st || 0) && Math.abs(o.x + (o.w || 1) / 2 - p.x) < 4.5);
+  const at2 = up && Math.sin(clock * 2.2) > -.3 ? [up.x + (up.w || 1) / 2, up.y] : [p.x, p.y], flat = v => { let x = run && run.mirror ? 20 - v[0] : v[0], y = v[1] - cam; if (Math.cos(spin) < 0) { x = 20 - x; y = 12 - y; } return [x - D.x, y - D.y]; };
+  const grow = 1 + laugh * (D.tall ? .1 : .7), k = D.k * grow, aim = flat(fell);
+  g.save(); g.translate(D.x + (D.tall ? 0 : laugh * .35), D.y + (D.tall ? 0 : 1.75 * (D.k - k))); g.scale(k, k);
+  devil(g, c, { mood: s.stare && mode === 'play' ? ['shut', 'peek', 'stare'][s.look] : mood, t: clock, look: flat(at2), aim: Math.atan2(aim[1], aim[0]), still: calm.matches }); g.restore();
+}
+// The same devil on the map, the pause menu and the result card.
+function portraits() {
+  for (const e of document.querySelectorAll('canvas.imp')) {
+    if (!e.offsetWidth) continue;
+    const n = Math.round(e.offsetWidth * dpr), h = Math.round(e.offsetHeight * dpr); if (e.width !== n || e.height !== h) { e.width = n; e.height = h; }
+    const q = e.getContext('2d'), k = Math.min(n / 5, h / 4.4); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, h); q.setTransform(k, 0, 0, k, n / 2, h / 2 + .27 * k);
+    devil(q, LOOKS[at.r], { mood: e.dataset.mood || 'idle', t: clock, look: [Math.sin(clock * .7), mode === 'map' ? -.8 : .5], still: calm.matches });
+  }
+}
+function paint() {
+  const c = LOOKS[at.r], p = s.p, k = T * dpr;
+  g.setTransform(1, 0, 0, 1, 0, 0); rect(0, 0, cv.width, cv.height, c[2]);
+  const q = calm.matches ? 0 : shake * .6;
+  g.setTransform(k, 0, 0, k, Math.round((ox + (Math.random() - .5) * q * T) * dpr), Math.round((oy + (Math.random() - .5) * q * T) * dpr));
+  g.save();
+  if (run && run.mirror) { g.translate(20, 0); g.scale(-1, 1); }
+  g.beginPath(); g.rect(V.x, V.y, V.w, V.h); g.clip();
+  if (Math.abs(spin) > .001) { const z = ROOMS[at.r].loops[at.l].view === 'tilt' ? .88 : 1; g.translate(10, 6); g.rotate(spin); g.scale(z, z); g.translate(-10, -6); g.beginPath(); g.rect(1, 1, 18, 10); g.clip(); }
+  const sky = g.createLinearGradient(0, 1, 0, 10); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); rect(0, 0, 20, 11, sky); hills(c);
+  if (s.wind && mode !== 'title') for (let i = 0; i < 16; i++) { const x = ((i * 3.7 + clock * s.wind * 3) % 23 + 23) % 23 - 2, y = 1.6 + i * 2.3 % 7.1; g.globalAlpha = .75; round(x, y, .7 + i % 4 * .4, .07, .03, '#fff'); g.globalAlpha = 1; }
+  g.save(); g.translate(0, -cam);
+  if (!s.wrap) { rect(1, s.H - 2, 18, 2, '#0003'); fangs(1, s.H - .65, 18, .65, true, 40); }
+  if (mode !== 'title') for (const o of s.objs) if (o.k === 'fake' && !o.gone) door(o, c);
+  door(s.door, c);
+  const lock = ROOMS[at.r].loops[at.l].lock; if (lock && !s.hasKey && mode !== 'title') padlock(s.door, c);
+  for (const o of s.objs) {
+    if (o.k === 'spikes') fangs(o.x, o.y, o.w, o.h, o.dir !== 'd');
+    else if (o.k === 'spring') { g.strokeStyle = c[2]; g.lineWidth = .08; g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(o.x + (i % 2 ? .75 : .25), o.y + 1 - i * .07); g.stroke(); round(o.x + .08, o.y + .62, .84, .14, .07, c[3]); }
+    else if (o.k === 'pad') { const b = o.g < 0 ? o.y + 1 : o.y; round(o.x + .05, o.g < 0 ? b - .12 : b, .9, .12, .06, c[3]); for (let i = 0; i < 3; i++) { const f = (clock * 1.2 + i / 3) % 1, y = b + (o.g < 0 ? -1 : 1) * (.3 + f * 1.3), v = o.g < 0 ? -.22 : .22; g.globalAlpha = 1 - f; g.strokeStyle = c[3]; g.lineWidth = .12; g.lineCap = 'round'; g.beginPath(); g.moveTo(o.x + .22, y); g.lineTo(o.x + .5, y + v); g.lineTo(o.x + .78, y); g.stroke(); } g.globalAlpha = 1; }
+    else if (o.k === 'button') { round(o.x - .1, o.y + .86, 1.2, .16, .06, '#fff'); g.fillStyle = c[3]; g.beginPath(); g.roundRect(o.x + .1, o.y + (s.pressed ? .8 : .6), .8, s.pressed ? .08 : .28, [.2, .2, 0, 0]); g.fill(); }
+    else if (o.k === 'key' && !o.gone) keyShape(o, c);
+    else if (o.k === 'bottle' && !o.gone) { const k = o.size === 'big' ? 1.25 : o.size === 'small' ? .8 : 1, y = o.y + 1, x = o.x + .5; round(x - .24 * k, y - .52 * k, .48 * k, .52 * k, .14, c[3]); round(x - .1 * k, y - .72 * k, .2 * k, .26 * k, .04, c[3]); round(x - .13 * k, y - .8 * k, .26 * k, .1 * k, .03, c[2]); g.strokeStyle = '#fff'; g.lineWidth = .08; g.lineCap = 'round'; g.beginPath(); const v = o.size === 'big' ? -.1 : o.size === 'small' ? .1 : 0; g.moveTo(x - .12, y - .24 * k - v); g.lineTo(x, y - .24 * k + v); g.lineTo(x + .12, y - .24 * k - v); g.stroke(); }
+    else if (o.k === 'haz' && o.up) { const y = o.y, bite = Math.sin(clock * 9) * .12; rect(1, y + .5, 18, o.h, c[2]); for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#fff' : '#ffe9ee'; g.beginPath(); g.moveTo(1 + i * .9, y + .55); g.lineTo(1.45 + i * .9, y + (i % 2 ? bite : -bite)); g.lineTo(1.9 + i * .9, y + .55); g.fill(); } for (const x of [8.6, 11.4]) { dot(x, y + 1.5, .55, '#fff'); dot(x, y + 1.32, .24, c[2]); } }
+    else if (o.k === 'haz' && o.skin === 'drop') fangs(o.x, o.y, o.w, o.h, false, 1);
+    else if (o.k === 'haz') { // the mouth: a wall with teeth down its front
+      const r = o.x + o.w, bite = Math.sin(clock * 9) * .12; rect(o.round ? o.x : o.x - 20, o.y, o.round ? o.w - .4 : o.w + 19.6, o.h, c[2]);
+      for (let i = 0; i < 9; i++) { const y = o.y + i * o.h / 9, h = o.h / 9; g.fillStyle = i % 2 ? '#fff' : '#ffe9ee'; g.beginPath(); g.moveTo(r - .45, y); g.lineTo(r + (i % 2 ? bite : -bite), y + h / 2); g.lineTo(r - .45, y + h); g.fill(); }
+      dot(r - 1.3, 3.4, .5, '#fff'); dot(r - 1.12, 3.4, .22, c[2]);
+    }
+  }
+  solids(c);
+  for (const o of s.objs) if (o.k === 'flat') { rect(o.x, o.y, o.w, .16, '#fff'); rect(o.x, o.y + .16, o.w, .08, '#0003'); }
+  if (s.mods.bounce) for (let x = 1; x < 19; x++) if (!s.objs.some(o => o.k === 'flat' && x >= o.x && x < o.x + o.w)) round(x + .06, 9.02, .88, .2, .1, x % 2 ? c[3] : '#fff');
+  if (s.ghostAt) { g.globalAlpha = .85; guy(s.ghostAt[0], s.ghostAt[1], '#fff', c[2], { walk: clock * 6, moving: 1, pupil: '#fff', face: 1 }); g.globalAlpha = 1; }
+  const me = b => ({ face: b.face, grav: s.mods.grav, walk, moving: Math.abs(b.vx) > .5, air: !b.ground, squish: b === p ? squish : 0, scarf: c[3], w: b.w, h: b.h });
+  if (mode !== 'dead') {
+    guy(p.x, p.y, c[2], '#fff', me(p)); if (s.wrap) for (const [x, y] of [[20, 0], [-20, 0], [0, s.H], [0, -s.H]]) guy(p.x + x, p.y + y, c[2], '#fff', me(p)); // half in, half out
+    if (s.q) guy(s.q.x, s.q.y, mix(c[2], c[3], .45), '#fff', { ...me(s.q), scarf: '#fff' });
+    if (s.left !== null) { g.save(); g.translate(p.x + .3, p.y - .35); if (run && run.mirror) g.scale(-1, 1); g.font = '.8px "Lilita One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.fillStyle = c[2]; g.fillText(s.left, 0, 0); g.restore(); }
+  }
+  if (s.mods.flip || s.mods.flipjump) for (let i = 0; i < 3; i++) dot(p.x + .3 + Math.cos(clock * 5 + i * 2.1) * .5, p.y - .25 + Math.sin(clock * 5 + i * 2.1) * .14, .08, '#fff'); // dizzy
+  for (const b of bits) dot(b.x, b.y, b.r, b.c);
+  g.restore();
+  if (s.stare && s.look && mode === 'play') { g.strokeStyle = s.look === 2 ? '#d4002a' : '#fff'; g.lineWidth = s.look === 2 ? .5 : .2; g.strokeRect(V.x, V.y, V.w, V.h - 2); } // his eyes, felt from the corner of yours
+  if (swirl) { g.globalAlpha = swirl * .5; rect(0, 0, 20, 11, '#fff'); g.globalAlpha = 1; }
+  if (dim > .01) { // lights out: a small pool of light round the player, and a glow round the old you
+    const v = g.createRadialGradient(p.x + .3, p.y + .4, .8, p.x + .3, p.y + .4, 3.3); v.addColorStop(0, c[2] + '00'); v.addColorStop(1, c[2]); g.globalAlpha = dim; rect(-4, -4, 28, 20, v);
+    if (s.ghostAt) guy(s.ghostAt[0], s.ghostAt[1], '#fff', c[2], { walk: clock * 6, moving: 1, pupil: '#fff', face: 1 }); g.globalAlpha = 1;
+  }
+  if (iris < 1) { g.fillStyle = c[2]; g.beginPath(); g.rect(-6, -6, 32, 24); g.arc(irisAt[0], irisAt[1] - cam, iris * iris * 26, 0, 7, true); g.fill(); }
+  if (Math.abs(spin) > .001) { g.strokeStyle = c[2]; g.lineWidth = .1; g.strokeRect(1, 1, 18, 10); } // hide the seam of a turned room
+  g.restore(); face(c);
+}
+addEventListener('resize', () => { layout(); if (mode === 'map') toMap(WorldMap.chosen); });
+Sound.mute(save.mute); soundText(); toTitle(); requestAnimationFrame(frame);
