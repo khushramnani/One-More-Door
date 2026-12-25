@@ -10,6 +10,7 @@
 // Q on the map = the twin; twinDoor = the twin has to walk in. tip = the answer, said out loud after 5 deaths in the first rooms and 8 later on. Every door needs one.
 // anvil = touch it (or press the button) and it lands on the devil, who is sitting on the key: it opens a locked door.
 // regrow = seconds after which a fallen step is back, for steps you cannot do without. hush = moves by d with every jump the player makes.
+// bonus = how many stars open the room. Bonus rooms come after the last room of the main road, and beating the last of them is the true ending.
 // sound = the room's own band: heart (only a heartbeat), box (slow music box), climb (pitch goes up with you).
 // Columns 16 to 18 of the floor stay solid: the devil sits there. tale = what he says about the room on the map.
 const ROOMS = (() => { // wrapped, so the short helper names stay in this file
@@ -307,6 +308,32 @@ return [
         objs: [mod([5, 9], { flip: true }), fall(12, 2, [11.2, 14.5]), mod([14.4, 19], { flip: false }), teeth(15, 1, [13.6, 16.6])] },
       { say: 'This is the last door. I will miss you. So will you.', dead: ['Stay. We have teeth.', 'One more. Just one more.'], tip: 'The door runs back once. Both floors by the hole fall, so keep jumping.', ghost: true, last: true,
         flee: [{ on: [15, 19], to: [1, 8] }], objs: [fall(12, 2, [11.2, 14.5]), fall(6, 2, [4.6, 9.2], { st: 1 })] }]
+  },
+  {
+    name: 'The attic', bonus: 30, sound: 'heart', tale: 'I keep things up here. Things that slide. In the dark.', map: LOBBY,
+    loops: [
+      { say: 'Mind your step. I polished the floor and lost the light bulb.', dead: ['That was my good box.', 'Something soft. Oh. You.'], tip: 'You slide in the dark. Jump the teeth, the hole, the teeth, and then once more.', dark: 1,
+        objs: [mod([0, 19], { slip: true }), teeth(6, 1), teeth(12, 1), teeth(15, 1, [13.2, 16.4])] },
+      { say: 'The jump button is up here too. The broken one.', dead: ['The attic has two floors. One of them is a ceiling.', 'Even the dark felt that.'], tip: 'Jump turns you upside down. Swap before each set of teeth, on the floor and on the ceiling.', dark: 1, ghost: true, map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '########.....#######', '########.....#######'],
+        objs: [mod([0, 19], { gravjump: true }), teeth(5, 1), upper(10, 2), upper(14, 1), teeth(15, 1)] }]
+  },
+  {
+    name: 'Rush hour', bonus: 50, tale: 'You are late. I am right behind you. Hungry.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '######...###...#####', '######...###...#####'],
+    loops: [
+      { say: 'Run. I would, if I were you. I am glad I am not you.', dead: ['Late. And lunch.', 'You stopped to think. Adorable.'], tip: 'You have a second jump in mid-air. Jump both holes, and keep running all the way.',
+        objs: [mouth([3, 19], { dur: 3.9 }), mod([0, 19], { air: 1 }), teeth(10, 1), teeth(15, 1, [13.4, 16.6])] },
+      { say: 'Now with the wind behind you. And me behind the wind.', dead: ['Fast food.', 'You ran out of floor before I ran out of teeth.'], tip: 'The wind makes jumps long, so tap. The middle floor falls. Jump off its near edge, then twice more over teeth that come up.', ghost: true, map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+        objs: [mouth([3, 19], { dur: 3.7 }), mod([0, 19], { wind: 2.4 }), teeth(5, 1), fall(8, 4, [6.4, 12]), teeth(13, 1, [11.4, 14.2]), teeth(16, 1, [14.2, 17])] }]
+  },
+  {
+    name: 'The spare key', bonus: 70, sound: 'box', tale: 'No. Not that one. That is the key to YOUR door. I need that.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+    loops: [
+      { say: 'You want the key? The key does not want you.', dead: ['It bites back when I train it.', 'It ran. You did not run enough.'], tip: 'The key runs to the start, then over the middle. The floor there goes when you take it.', lock: true,
+        objs: [teeth(6, 1), key(10, 8, { flee: [{ on: [7.6, 13], to: [2, 8] }, { on: [1, 4.8], to: [10, 6] }] }), fall(9, 3, null, { key: true, dur: .7 }), teeth(14, 1, [12.4, 15.6], { key: true })] },
+      { say: 'Shh. If you jump, the ceiling hears you. Then it comes to look.', dead: ['It only wanted to see you up close.', 'Quietly, I said. Louder than you died.'], tip: 'Every jump lowers the ceiling. Take the key on the way, and jump only over teeth.', lock: true, ghost: true,
+        objs: [hush(1.25), teeth(6, 1), key(9, 8), teeth(12, 1, [10.2, 13.4]), teeth(15, 1)] },
+      { say: 'I am sitting on it. For good. You cannot reach up there. Nobody can.', dead: ['Safe. Comfortable. Winning.', 'You will never drop that on me. Never.'], tip: 'Two jumps in the air, straight into the anvil. Then walk back to the door on the left.', lock: true, map: [F, E, E, E, E, E, E, E, '#..D..P............#', F, F],
+        flee: [{ on: [1, 6.4], to: [11, 8] }], objs: [mod([0, 19], { air: 1 }), teeth(9, 1), teeth(13, 1, [10.8, 14.6]), anvil(16.55, 2.6, { on: [16, 18.8, 1, 4.6] })] }]
   }
 ];
 })();

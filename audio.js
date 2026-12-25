@@ -47,6 +47,7 @@ const Sound = (() => {
     land: t => noise(t, .05, .12, 500),
     bonk: t => wood(t, .2, 380),
     trap: t => { noise(t, .08, .25, 2200); wood(t, .2, 700); },
+    snap: t => { chomp(t); for (const [i, a] of [2090, 1760, 1310, 980].entries()) tone(t + .16 + i * .05, a, .22, .12, 'triangle', a * .7); },
     hush: t => { noise(t, .22, .45, 260); tone(t, 75, .2, .3, 'sine', 45); }, regrow: t => tone(t, 260, .1, .1, 'triangle', 390),
     slam: t => { noise(t, .3, .8, 320); tone(t, 90, .25, .5, 'sine', 35); },
     flee: t => { for (let i = 0; i < 5; i++) wood(t + i * .07, .16, 520 + i * 90); },

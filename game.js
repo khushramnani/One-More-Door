@@ -3,11 +3,13 @@ const $ = id => document.getElementById(id), cv = $('c'); let g = cv.getContext(
 const STAGES = ROOMS.flatMap((room, r) => room.loops.map((_, l) => ({ r, l })));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const KEY = 'one-more-door';
-const LAST = ROOMS.length - 1;
-let save = { v: 4, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
+const LAST = ROOMS.findLastIndex(r => !r.bonus); // the last room of the main road
+const name = r => r > LAST ? `Bonus ${r - LAST}` : `Level ${r + 1}`, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// past: rooms beaten or skipped. top: most stars ever held. room: a room half way through. bet: double or nothing. daily: today's one attempt.
+let save = { v: 5, past: {}, top: 0, room: null, bet: null, daily: null, key: false, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
-  if (old) { save = { ...save, ...old, v: 4 }; if (!old.v) { delete save.path; if (old.done) save.max = 21; save.stage = Math.min(old.done ? 21 : save.stage, 21); save.max = Math.min(save.max, 21); save.done = false; } // four rooms were added before the last one
+  if (old) { save = { ...save, ...old, v: 5 }; if (!old.v) { delete save.path; if (old.done) save.max = 21; save.stage = Math.min(old.done ? 21 : save.stage, 21); save.max = Math.min(save.max, 21); save.done = false; } // four rooms were added before the last one
     if (!(old.v >= 3)) { // eleven more went in before it: what was room 12 (doors 33 to 36) is now room 23 (doors 66 to 69)
       const at = i => i > 32 ? i + 33 : i, was = save.done ? 37 : save.max; save.won = {}; for (let i = 0; i < was; i++) save.won[at(i)] = 1;
       for (const k of ['stars', 'paths', 'habits']) { save[k] = { ...save[k] }; if (save[k][11]) { save[k][22] = save[k][11]; delete save[k][11]; } }
@@ -17,12 +19,15 @@ try {
       const door = i => i + 2 * Math.min(5, Math.floor(i / 12)), room = r => +r + Math.min(5, Math.floor(r / 4)), move = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [f(+k), v]));
       save.won = move(save.won, door); for (const k of ['stars', 'paths', 'habits']) save[k] = move(save[k], room);
       save.stage = door(save.stage); save.max = door(save.max); if (save.mute) save.music = save.sound = false; delete save.mute;
+    }
+    if (!(old.v >= 5)) { // rooms now open a few at a time: work out which ones are behind them
+      const reached = STAGES[save.max] ? STAGES[save.max].r : 0; ROOMS.forEach((room, r) => { if (r < reached || save.won[STAGES.findLastIndex(x => x.r === r)]) save.past[r] = 1; });
     } }
 } catch {}
 if (!STAGES[save.stage]) save.stage = 0;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, D = { x: 17, y: 11, k: .7, tall: false };
+let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, crack = 0, snapped = false, helped = false, sure = false, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, D = { x: 17, y: 11, k: .7, tall: false };
 const keys = new Set(); let padX = 0, padJ = false, tapJ = false; // tapJ: a jump pressed and let go between two frames still counts
 
 // ---- running a level ----
@@ -37,8 +42,9 @@ function look() {
   Sound.room(at.r, mode === 'map' ? null : ROOMS[at.r].sound);
 }
 function enter(stage, fresh = true) {
-  const said = mode === 'clear' && remark; at = stage; remark = ''; if (fresh) { tries = 0; stains = []; }
-  if (!run && !at.l) roomDeaths = 0; // stars count a whole room, from its first door
+  const said = mode === 'clear' && remark; at = stage; remark = ''; sure = false; if (fresh) { tries = 0; stains = []; helped = false; }
+  if (!run && !at.l) roomDeaths = betting() ? save.bet.d : 0; // stars count a whole room, from its first door
+  note();
   spin = ROOMS[at.r].loops[at.l].view === 'flip' ? Math.PI : 0;
   attempt(); look(); layout(); cam = camTo(); iris = 0; irisAt = [s.p.x + .3, s.p.y + .4];
   const line = ROOMS[at.r].loops[at.l].say; if (said) later = { text: line, t: 1.1 }; else say(line); mood = said ? 'sulk' : 'idle'; hud(); // let him finish sulking first
@@ -53,11 +59,28 @@ function attempt() {
   }
   s = Sim.create(room, at.l, opt); bits = bits.slice(-60); swirl = ouch = 0; tapJ = nagged = false; mode = 'play'; laugh = 0;
 }
-function hud() {
-  const doors = ROOMS[at.r].loops; // one dot for each door of the level
-  $('level').innerHTML = run ? `Door ${run.doors + 1}` : `Level ${at.r + 1}<span class="pips" role="img" aria-label="door ${at.l + 1} of ${doors.length}">${doors.map((_, l) => `<i class="${l < at.l ? 'past' : l === at.l ? 'now' : ''}"></i>`).join('')}</span>`;
-  $('deaths').innerHTML = run ? `<span><b>${run.lives}</b> ${run.lives === 1 ? 'life' : 'lives'}</span>` : `<span><b>${save.lost[at.r] || 0}</b> ${save.lost[at.r] === 1 ? 'death' : 'deaths'}</span><span><b>${save.deaths}</b> total</span>`;
+const betting = () => !run && !!save.bet && save.bet.r === at.r;
+function note() { // how far into the room, and at what price, so leaving and coming back does not cost the stars
+  if (run) return;
+  save.room = roomDeaths === null ? null : { r: at.r, l: at.l, n: roomDeaths }; if (betting()) { save.bet.d = roomDeaths; save.bet.l = at.l; }
 }
+function hud() {
+  const doors = ROOMS[at.r].loops, left = roomDeaths === null ? 0 : Road.earned(roomDeaths); // one dot for each door of the level, and the stars he has not broken yet
+  const stars = betting() ? `<span class="hold" role="img" aria-label="Bet: ${save.bet.d} deaths, has to stay under ${save.bet.n}">${starSvg(1)}<b>${save.bet.d}/${save.bet.n}</b></span>` : left ? `<span class="hold" role="img" aria-label="${plural(left, 'star')} left">${[1, 2, 3].map(k => starSvg(left >= k, snapped && k === left + 1 ? 'snap' : '')).join('')}</span>` : '';
+  $('level').innerHTML = run ? `${run.order ? 'Today, door' : 'Door'} ${run.doors + 1}` : `${name(at.r)}<span class="row"><span class="pips" role="img" aria-label="door ${at.l + 1} of ${doors.length}">${doors.map((_, l) => `<i class="${l < at.l ? 'past' : l === at.l ? 'now' : ''}"></i>`).join('')}</span>${stars}</span>`; snapped = false;
+  $('deaths').innerHTML = run ? `<span><b>${run.lives}</b> ${run.lives === 1 ? 'life' : 'lives'}</span>` : `<span><b>${save.lost[at.r] || 0}</b> ${save.lost[at.r] === 1 ? 'death' : 'deaths'}</span><span><b>${save.deaths}</b> total</span>`;
+  const want = run ? '' : canSkip() ? sure ? 'Sure?' : 'Skip it?' : tries >= 3 && !helped ? 'The trick?' : ''; // help comes to them: hardly anyone opens the pause menu when they are cross
+  $('offer').textContent = want; if ($('offer').hidden === !!want) { $('offer').hidden = !want; layout(); }
+}
+const SKIP = 8; // deaths on one door before he lets you walk round it
+const canSkip = () => !run && tries >= SKIP && !ROOMS[at.r].bonus && !betting();
+function skip() { save.skips++; delete save.paths[at.r]; roomDeaths = null; if (mode === 'pause') resume(); next(); }
+$('offer').onclick = () => {
+  $('offer').blur(); if (mode !== 'play' && mode !== 'dead') return;
+  if (sure) return skip();
+  if (canSkip()) { sure = true; say('Skip it? Press that again. I will act surprised.'); } else { helped = true; say(ROOMS[at.r].loops[at.l].tip); }
+  hud();
+};
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const JEERS = { // on top of what each door has to say
   any: ['Go on. Once more. I have all day.', 'My gran did this one. Backwards.', 'Is your jump button all right? Are you?', 'I am not laughing. This is just my face.', 'You were so confident. That was the best bit.', 'I have met doors with better reflexes.', 'That was a practice one. Right?',
@@ -66,8 +89,14 @@ const JEERS = { // on top of what each door has to say
 const jeer = cause => { const n = save.lost[at.r]; return pick([...JEERS.any, ...(JEERS[cause] || []), ...(JEERS[cause] || []), ...(n > 9 ? [`${n} deaths on this level. I am having a plaque made.`, `${n} times. I have started naming them.`] : [])].filter(l => l !== lastSay)); };
 function died(cause) {
   const def = ROOMS[at.r].loops[at.l], p = s.p;
-  mode = 'dead'; timer = 0; freeze = .07; shake = cause === 'squash' ? .3 : .13; mood = 'laugh'; grin = (grin + 1 + Math.floor(Math.random() * (FACES.length - 1))) % FACES.length; tries++; /* never the same face twice running */ if (roomDeaths !== null) roomDeaths++; fell = [p.x + .3, Math.min(p.y, 10) + .4];
+  mode = 'dead'; timer = 0; freeze = .07; shake = cause === 'squash' ? .3 : .13; mood = 'laugh'; grin = (grin + 1 + Math.floor(Math.random() * (FACES.length - 1))) % FACES.length; tries++; /* never the same face twice running */ sure = false; let price = ''; fell = [p.x + .3, Math.min(p.y, 10) + .4];
   save.deaths++; save.causes[cause] = (save.causes[cause] || 0) + 1; if (run) run.lives--; else save.lost[at.r] = (save.lost[at.r] || 0) + 1;
+  if (!run && roomDeaths !== null) { // stars break in front of you; nothing else is ever taken
+    roomDeaths++;
+    if (betting()) { if (roomDeaths >= save.bet.n) { save.stars[at.r] = Math.max(0, (save.stars[at.r] || 0) - 1); save.bet = null; roomDeaths = null; price = pick(['Nothing, then. That star is mine now.', 'And that was the bet. Thank you for the star.']); } }
+    else if (Road.earned(roomDeaths) < Road.earned(roomDeaths - 1)) { snapped = true; price = roomDeaths < 12 ? pick(['Oops. That was your third star.', 'I broke a star. It was in my way. It was yours.']) : pick(['There goes the second star. Crunch.', 'Another star. You keep leaving them near me.']); }
+    if (price) crack = 1; note();
+  }
   const under = Math.floor(p.y + p.h - .01); if (cause === 'squash' && s.mods.grav > 0 && (s.grid[under] || [])[Math.floor(p.x + p.w / 2)] === '#') p.y = under - p.h; // the block pushed them into the floor: put them back on it
   let foot = s.mods.grav < 0 ? p.y : p.y + p.h; if (!p.ground && s.mods.grav > 0) while (foot < s.H - .5 && (s.grid[Math.floor(foot)] || [])[Math.floor(p.x + p.w / 2)] !== '#') foot = Math.floor(foot) + 1;
   const under9 = cause === 'teeth' ? s.objs.findIndex(o => o.k === 'spikes' && o.trig >= 0 && o.d && o.d[1] < 0 && Math.abs(o.x + o.w / 2 - p.x - p.w / 2) < (o.w + p.w) / 2) : -1;
@@ -77,14 +106,14 @@ function died(cause) {
   const bitten = cause === 'teeth' && s.objs.some(o => o.grudge && o.trig >= 0 && Math.abs(o.x - p.x) < 1.3);
   const near = Math.hypot(p.x - s.door.x, p.y - s.door.y) < 2.6;
   const enough = at.r < 7 ? 5 : 8, told = !run && tries >= enough && (tries - enough) % 2 === 0; // enough is enough: say the answer
-  let line = told ? def.tip : bitten ? 'You always land there. I took notes.' : cause === 'drop' ? 'You were taking too long. I got bored.'
+  let line = price ? price : told ? def.tip : !run && tries === 3 ? 'There is a button up there. It knows the trick. I would never press it.' : canSkip() && tries === SKIP + (at.r < 7 ? 0 : 1) ? 'You may skip this one now. I will tell everybody.' : bitten ? 'You always land there. I took notes.' : cause === 'drop' ? 'You were taking too long. I got bored.'
     : cause === 'self' && tries < 3 ? `Killed by yourself. That is ${save.causes.self} times now.`
     : near && tries % 3 === 2 ? pick(['So close. I could smell the hinges.', 'You touched it with your heart.', 'One step. ONE.'])
     : s.t < 1.3 && tries % 4 === 3 ? pick(['That was quick.', 'New record.', 'Did you even start?'])
     : save.deaths % 50 === 0 ? `Death number ${save.deaths}. I baked a cake. It has teeth.`
     : !run && tries % 7 === 0 ? `That is ${tries} tries on this one. Watch my eyes.` : tries > def.dead.length && Math.random() < .6 ? jeer(cause) : def.dead[(tries - 1) % def.dead.length];
-  if (!told && line === lastSay && def.dead.length > 1) line = pick(def.dead.filter(d => d !== line));
-  say(line); if (save.deaths % 3 === 0) Sound.play('laugh'); hud(); store();
+  if (!price && !told && line === lastSay && def.dead.length > 1) line = pick(def.dead.filter(d => d !== line));
+  say(line); if (price) Sound.play('snap'); else if (save.deaths % 3 === 0) Sound.play('laugh'); hud(); store();
 }
 function cleared() {
   mode = 'clear'; timer = 0; irisAt = [s.door.x + .5, s.door.y];
@@ -99,21 +128,37 @@ function cleared() {
 const lastDoor = () => !run && at.l === ROOMS[at.r].loops.length - 1; // of this room
 const beat = () => lastDoor() ? 1.2 : .4; // how long a win is enjoyed before the lights close in
 function next() {
-  if (run) { run.doors++; save.best = Math.max(save.best, run.doors); if (run.doors % 5 === 0) run.lives++; store(); return enter(draw1()); }
-  const i = STAGES.indexOf(at) + 1; if (mode === 'clear') save.won[i - 1] = 1;
-  const over = !STAGES[i] || STAGES[i].r !== at.r;
-  const beaten = mode === 'clear'; // not skipped
-  if (over && roomDeaths !== null) { save.stars[at.r] = Math.max(save.stars[at.r] || 0, roomDeaths < 4 ? 3 : roomDeaths < 12 ? 2 : 1); }
-  if (i === STAGES.length) { save.done = true; save.stage = 0; store(); return beaten ? celebrate(i) : finish(); }
-  // seen: doors reached; max: how far without jumping ahead on the map
-  save.stage = i; save.seen[i] = 1; if (i === save.max + 1) save.max = i; store(); over ? beaten ? celebrate(i) : toMap(i, i - 1) : enter(STAGES[i]);
+  if (run) { run.doors++; if (run.order) save.daily.doors = run.doors; else save.best = Math.max(save.best, run.doors); if (run.doors % 5 === 0) run.lives++; store(); return enter(draw1()); }
+  const { r } = at, was = STAGES.indexOf(at), i = was + 1, beaten = mode === 'clear'; if (beaten) save.won[was] = 1; // or else it was skipped
+  if (STAGES[i] && i === save.max + 1) save.max = i; // seen: doors reached; max: how far without jumping ahead on the map
+  if (STAGES[i] && STAGES[i].r === r) { save.stage = i; save.seen[i] = 1; enter(STAGES[i]); return store(); }
+  const opened = () => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, save, r)), had = opened(), prize = settle(beaten);
+  save.past[r] = 1; save.room = null; save.top = Math.max(save.top, Road.stars(save)); if (r === LAST) save.done = true; if (r === ROOMS.length - 1) save.key = true;
+  fresh = opened().filter(r => !had.includes(r));
+  const to = STAGES.findIndex(x => x.r === Road.next(ROOMS, save, r)), ending = r === LAST ? 'door' : r === ROOMS.length - 1 ? 'key' : ''; save.stage = to; store();
+  if (beaten) celebrate(to, was, ending, prize); else ending ? finish(ending) : toMap(to, was);
+}
+let fresh = []; // rooms that the last win opened
+// The stars for a room that is done, and the end of a bet that was won.
+function settle(beaten) {
+  if (!beaten || roomDeaths === null) return null;
+  const got = Road.earned(roomDeaths), had = save.stars[at.r] || 0, won = betting(); if (won) save.bet = null;
+  save.stars[at.r] = Math.min(3, Math.max(got, had) + won); return { got: won ? save.stars[at.r] : got, won, d: roomDeaths };
+}
+function verdict({ got, won, d }) { // what the stars nearly were
+  const over = got === 2 ? d - 3 : got === 1 ? d - 11 : 0, spare = got === 3 ? 4 - d : got === 2 ? 12 - d : 9;
+  return won ? pick(['You won the bet. I do not want to talk about it.', 'Double. Fine. Take it. Take the star.']) : over && over < 5 ? `${plural(over, 'death')} fewer and ${got === 2 ? 'the third star was yours' : 'I could not have kept the second star'}.`
+    : d && spare === 1 ? 'One more death and I would have had that star.' : '';
 }
 // A level is done: the little guy dances, and the dance is filmed as it plays so it can be sent to someone.
 let since = 0, clip = null, reel = null, filmed = null;
-function celebrate(i) {
+function celebrate(i, was, ending, prize) {
   const n = save.lost[at.r] || 0; mode = 'dance'; since = clock; show('won'); Sound.play('win');
-  $('wonSay').textContent = !n ? 'Not one death. I am checking the tape.' : pick(n < 6 ? ['Enjoy it. It gets worse.', 'Dance now. Cry later.', 'Very nice. The next one hates you.'] : [`${n} deaths and you dance about it.`, 'You call that dancing? You call that winning?', 'Show your friends. Leave out the part where you died.', `Only ${n} deaths. Put that on a shirt.`]);
-  $('onward').textContent = STAGES[i] ? `Next: ${ROOMS[STAGES[i].r].name}` : 'Get your door'; $('onward').onclick = () => { cut(); STAGES[i] ? toMap(i, i - 1) : finish(); }; // he walks there on the map
+  const { r } = at, stake = prize && !prize.won && !ending && !save.bet && save.stars[r] < 3 ? Road.stake(prize.d) : 0;
+  $('wonStars').hidden = !prize; $('wonStars').innerHTML = prize ? [1, 2, 3].map(k => starSvg(prize.got >= k)).join('') : ''; $('wonStars').setAttribute('aria-label', prize ? plural(prize.got, 'star') : '');
+  $('bet').hidden = !stake; $('bet').textContent = `Double or nothing: again, under ${stake} deaths`; $('bet').onclick = () => { cut(); save.bet = { r, n: stake, d: 0, l: 0 }; store(); play(STAGES.find(x => x.r === r)); say(`Under ${stake} deaths and you get a star. Or I do.`); };
+  $('wonSay').textContent = (prize && verdict(prize)) || !n && prize ? (prize && verdict(prize)) || 'Not one death. I am checking the tape.' : !n ? 'Not one death. I am checking the tape.' : pick(n < 6 ? ['Enjoy it. It gets worse.', 'Dance now. Cry later.', 'Very nice. The next one hates you.'] : [`${n} deaths and you dance about it.`, 'You call that dancing? You call that winning?', 'Show your friends. Leave out the part where you died.', `Only ${n} deaths. Put that on a shirt.`]);
+  $('onward').textContent = ending ? `Get your ${ending}` : STAGES[i].r === r ? 'Back to the map' : `Next: ${ROOMS[STAGES[i].r].name}`; $('onward').onclick = () => { cut(); ending ? finish(ending) : toMap(i, was); }; // he walks there on the map
   $('onward').focus(); paintDance(); film(); soon('onward', 3);
 }
 // Nobody has to press anything to keep playing: the button fills up and then presses itself. Doing something else calls it off.
@@ -127,7 +172,7 @@ function count(dt) { // stands still while the player is in another window
 }
 const cut = () => { const r = reel; reel = null; if (r && r.state !== 'inactive') r.stop(); };
 function film() {
-  const c = $('dance'), name = `one-more-door-level-${at.r + 1}`, ready = (blob, end) => { clip = new File([blob], `${name}.${end}`, { type: blob.type }); done(); };
+  const c = $('dance'), file = `one-more-door-${name(at.r).toLowerCase().replace(' ', '-')}`, ready = (blob, end) => { clip = new File([blob], `${file}.${end}`, { type: blob.type }); done(); };
   let done; filmed = new Promise(r => done = r); clip = null; $('share').disabled = false; $('share').textContent = 'Share the dance';
   try {
     const type = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm'] /* the first one plays in every chat app */.find(t => MediaRecorder.isTypeSupported(t)), film = c.captureStream(30), song = Sound.track(), bits = []; if (song) film.addTrack(song);
@@ -144,51 +189,73 @@ async function share() {
   if (await send(waited) && mode === 'dance' && mine === filmed) soon('onward', 3); // sent: on we go
 }
 async function send(waited) {
-  const n = save.lost[at.r] || 0, data = { files: [clip], text: `I beat level ${at.r + 1} of One More Door with ${n} ${n === 1 ? 'death' : 'deaths'}. Your turn.` };
+  const n = save.lost[at.r] || 0, data = { files: [clip], text: `I beat ${name(at.r).toLowerCase()} of One More Door with ${plural(n, 'death')}. Your turn.` };
   try { if (navigator.canShare && navigator.canShare(data)) { await navigator.share(data); return true; } } catch (e) { if (e.name === 'AbortError') return true; if (waited) { $('share').textContent = 'Ready. Tap to send'; return false; } } // they closed the share sheet
   const a = document.createElement('a'); a.href = URL.createObjectURL(clip); a.download = clip.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $('share').textContent = 'Saved. Now send it to someone'; return true;
 }
 // Forever loop: levels you have already beaten, in any order and sometimes back to front.
 function draw1() {
+  if (run.order) { const list = run.order.filter(o => save.won[STAGES.indexOf(o.x)]), o = list[run.doors % list.length]; run.mirror = o.flip; return o.x; }
   const pool = STAGES.filter((x, i) => save.won[i] && !run.last.includes(x)), x = pick(pool);
   run.last = [...run.last, x].slice(-3); run.mirror = Math.random() < .5 && !ROOMS[x.r].loops[x.l].objs.some(o => o.k === 'anvil'); return x; // he does not swap sides, so anvils must not either
 }
-function finish() {
+// Today's door: everybody gets the same order on the same day (leaving out what they have not beaten yet). Three lives, one go.
+const today = () => new Date().toLocaleDateString('en-CA'); // 2026-12-25
+function shuffled(day) {
+  let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+  return STAGES.filter(x => x.r <= LAST).map(x => ({ x, k: rnd(), flip: rnd() < .5 && !ROOMS[x.r].loops[x.l].objs.some(o => o.k === 'anvil') })).sort((a, b) => a.k - b.k);
+}
+const enoughDoors = () => Object.keys(save.won).length >= 6, played = () => save.daily && save.daily.day === today();
+function daily() { const day = today(); save.daily = { day, doors: 0 }; store(); forever({ order: shuffled(day) }); }
+function finish(ending = '') {
   const c = Object.entries(save.causes).sort((a, b) => b[1] - a[1])[0] || ['none', 0];
   const WHO = { pit: ['Floor truster', 'You believed in floors. Repeatedly.'], teeth: ['Chew toy', 'Mostly eaten in small bites.'], squash: ['Pancake', 'You never did look up.'], door: ['Door taster', 'You tried them all. They tried you too.'],
     self: ['Own worst enemy', 'Nobody beat you as often as you did.'], mouth: ['Slow snack', 'It was behind you the whole time.'], drop: ['Professional waiter', 'You stood still. In here.'], stare: ['Bad liar', 'You cannot keep still. You cannot even pretend.'], twin: ['Terrible twin', 'You looked after yourself. Only yourself.'], key: ['Finger food', 'You will pick up anything.'],
     none: ['Suspicious', 'Not one death. I am checking the tape.'] };
   const NAMES = { pit: 'Swallowed by the floor', teeth: 'Bitten', squash: 'Squashed', door: 'Eaten by a door', self: 'Killed by yourself', mouth: 'Chewed from behind', drop: 'Bored me to death', stare: 'Caught moving', twin: 'Lost the twin', key: 'Bitten by a key' };
   mode = 'end'; Sound.play(run ? 'laugh' : 'win'); Sound.hold(true);
-  $('endTop').textContent = run ? `The loop got you after ${run.doors} ${run.doors === 1 ? 'door' : 'doors'}. Your best is ${save.best}.` : 'Fine. Have your door back. I kept the key. You are a:';
-  $('endName').textContent = run ? `${run.doors} ${run.doors === 1 ? 'door' : 'doors'}` : WHO[c[0]][0]; $('endWhy').textContent = run ? pick(['So close to nothing.', 'There was always one more.', 'I can do this for ever. Can you?']) : WHO[c[0]][1];
-  const rows = [['Deaths', save.deaths], ...Object.entries(save.causes).sort((a, b) => b[1] - a[1]).map(([k, n]) => [NAMES[k], n]), ...(save.skips ? [['Skipped', save.skips]] : [])];
+  const stars = Road.stars(save), dear = ROOMS[ROOMS.length - 1].bonus, key = ending === 'key', day = run && run.order;
+  $('endTop').textContent = day ? 'That was today. One go, I said. Come back tomorrow.' : run ? `The loop got you after ${plural(run.doors, 'door')}. Your best is ${save.best}.` : key ? 'That was my last key. The house is yours. All of it. You are a:' : 'Fine. Have your door back. I kept the key. You are a:';
+  $('endName').textContent = run ? plural(run.doors, 'door') : key ? 'Home owner' : WHO[c[0]][0]; $('endWhy').textContent = key ? 'Nobody has ever got in before. I do not know what happens now. Tea?' : run ? pick(['So close to nothing.', 'There was always one more.', 'I can do this for ever. Can you?']) : WHO[c[0]][1];
+  const rows = [['Stars', `${stars} of ${ROOMS.length * 3}`], ...(save.key ? [] : [['Stars I want for the key', dear]]), ['Deaths', save.deaths], ...Object.entries(save.causes).sort((a, b) => b[1] - a[1]).map(([k, n]) => [NAMES[k], n]), ...(save.skips ? [['Skipped', save.skips]] : [])];
   $('endList').replaceChildren(...(run ? [] : rows).flatMap(([k, n]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = n; return [a, b]; }));
-  $('again').textContent = run ? 'One more try' : 'One more door';
-  $('copy').textContent = 'Copy my result'; show('end'); $('again').focus();
+  $('again').textContent = day ? 'Forever loop' : run ? 'One more try' : 'One more door';
+  $('copy').textContent = 'Share my result'; show('end'); $('again').focus();
 }
 function show(id) { stay(); for (const k of ['title', 'menu', 'end', 'world', 'won']) $(k).hidden = k !== id; $('hud').hidden = $('say').hidden = !!id; touchUI(); }
-const begun = () => save.max || Object.keys(save.seen).length;
-function toTitle() {
+const begun = () => save.max || Object.keys(save.seen).length || Object.keys(save.past).length;
+function toTitle() { // only ever seen on the first visit: after that the map is home
   run = null; at = STAGES[save.stage]; look(); attempt(); mode = 'title'; mood = 'idle'; iris = 1; spin = 0; show('title'); Sound.hold(true);
-  $('play').textContent = begun() ? 'Keep going' : 'Play'; $('forever').hidden = Object.keys(save.won).length < 6;
-  if (save.best) $('forever').textContent = `Forever loop, best ${save.best}`;
+}
+function shelf() { // the corner of the map: stars, and two things to do besides the road
+  const ok = enoughDoors(), need = 6 - Object.keys(save.won).length, lock = `${LOCK}Beat ${need} more ${need === 1 ? 'door' : 'doors'}`, row = (id, title, small) => { $(id).innerHTML = `${title}<small>${ok ? small : lock}</small>`; $(id).classList.toggle('shut', !ok); };
+  $('total').innerHTML = `${starSvg(1)}${Road.stars(save)} / ${ROOMS.length * 3}`; $('total').setAttribute('aria-label', `${Road.stars(save)} of ${ROOMS.length * 3} stars`);
+  row('today', "Today's door", played() ? `${plural(save.daily.doors, 'door')}. New one tomorrow` : 'Three lives, one go'); row('forever', 'Forever loop', save.best ? `Your best is ${save.best}` : 'How far can you get?');
 }
 // The map. from = the stage just finished, so the little guy walks on to the next door.
 function toMap(i = save.stage, from = null) {
   run = null; mode = 'map'; Sound.start(); Sound.hold(false); show('world'); mood = 'idle';
-  WorldMap.show(save, STAGES, i, from, i => {
-    const { r, l } = STAGES[i], n = save.stars[r] || 0, d = save.lost[r] || 0, tail = d ? ` ${d} ${d === 1 ? 'death' : 'deaths'} here so far.` : ''; at = STAGES[i]; look();
-    $('tale').textContent = ROOMS[r].tale; $('goal').textContent = (l ? `${ROOMS[r].name}, door ${l + 1} of ${ROOMS[r].loops.length}.` : n === 3 ? `${ROOMS[r].name}. Three stars. Show-off.` : n ? `${ROOMS[r].name}. Fewer than ${n === 1 ? 12 : 4} deaths gets ${n + 1} stars.` : `${ROOMS[r].name}. Fewer than 4 deaths gets 3 stars.`) + tail;
-  });
+  const news = fresh.filter(r => r !== STAGES[i].r).map(r => ROOMS[r].name); shelf();
+  WorldMap.show(save, i, from, fresh, i => {
+    $('go').disabled = false; $('go').textContent = 'Play'; const { r, l } = STAGES[i], n = save.stars[r] || 0, d = save.lost[r] || 0, tail = d ? ` ${d} ${d === 1 ? 'death' : 'deaths'} here so far.` : ''; at = STAGES[i]; look();
+    $('tale').textContent = ROOMS[r].tale; const bet = save.bet && save.bet.r === r, first = news.splice(0).join(' and ');
+    $('goal').textContent = first ? `${first} just opened.` : bet ? `Bet on: stay under ${save.bet.n} deaths. ${save.bet.d} so far.` : (l ? `${ROOMS[r].name}, door ${l + 1} of ${ROOMS[r].loops.length}.` : n === 3 ? `${ROOMS[r].name}. Three stars. Show-off.` : n ? `${ROOMS[r].name}. Fewer than ${n === 1 ? 12 : 4} deaths gets ${n + 1} stars.` : `${ROOMS[r].name}. Fewer than 4 deaths gets 3 stars.`) + tail;
+  }, r => { // a locked room: he will talk about it, but that is all
+    const more = ROOMS[r].bonus - Road.stars(save); $('tale').textContent = ROOMS[r].tale; $('go').disabled = true; $('go').textContent = 'Locked';
+    $('goal').textContent = `${ROOMS[r].name}. ${ROOMS[r].bonus ? `Opens at ${ROOMS[r].bonus} stars. ${more} to go.` : r === LAST ? 'Opens when every other room is beaten or skipped.' : 'Get closer first. Every room you beat opens another.'}`;
+  }); fresh = [];
   $('go').focus({ preventScroll: true }); if (from !== null) soon('go', 2.8); // time to walk there and read one line
 }
-function play(stage) { run = null; roomDeaths = null; Sound.start(); Sound.hold(false); enter(stage || STAGES[save.stage]); show(null); }
-function forever() { run = { doors: 0, lives: 3, last: [], mirror: false }; Sound.start(); Sound.hold(false); enter(draw1()); show(null); }
+function play(stage = STAGES[save.stage]) {
+  run = null; const { bet, room } = save; if (bet && bet.r === stage.r) stage = STAGES.find(x => x.r === bet.r && x.l === bet.l); // a bet goes on where it was left
+  roomDeaths = bet && bet.r === stage.r ? bet.d : room && room.r === stage.r && room.l === stage.l ? room.n : null; Sound.start(); Sound.hold(false); enter(stage); show(null);
+}
+function forever(more) { roomDeaths = null; run = { doors: 0, lives: 3, last: [], mirror: false, ...more }; Sound.start(); Sound.hold(false); enter(draw1()); show(null); }
 function pause() {
   if (mode !== 'play' && mode !== 'dead') return;
   if (mode === 'dead') attempt();
-  mode = 'pause'; Sound.hold(true); show('menu'); $('skip').hidden = !!run; $('hint').hidden = !!run || tries < 3;
+  mode = 'pause'; Sound.hold(true); show('menu'); $('skip').hidden = !canSkip(); $('hint').hidden = !!run || tries < 3;
   $('menuSay').textContent = tries > 4 ? `${tries} deaths here. Hint: my eyes look at what is about to get you.` : 'No shame. Some shame.';
   $('resume').focus();
 }
@@ -202,8 +269,9 @@ addEventListener('keydown', e => {
   if (auto && (e.code === 'Escape' || e.code.startsWith('Arrow') || e.code === 'Tab')) stay();
   if (MENUS.includes(mode)) return; // buttons handle their own keys
   if (e.code === 'KeyR' && mode === 'play') return attempt();
-  if (e.code === 'KeyM') return $('music').click();
-  if (e.code === 'KeyN') return $('sound').click();
+  if (e.code === 'KeyM') return toggle('music');
+  if (e.code === 'KeyN') return toggle('sound');
+  if (e.code === 'KeyH' && !$('offer').hidden) return $('offer').click();
   if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) { keys.add(MAP[e.code]); if (MAP[e.code] === 'j') tapJ = true; hurry(); } }
 });
 addEventListener('keyup', e => keys.delete(MAP[e.code]));
@@ -220,18 +288,24 @@ for (const k of ['pointerup', 'pointercancel']) { $('pad').addEventListener(k, (
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { keys.clear(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-$('play').onclick = () => begun() ? toMap() : play(); // the first visit goes straight into the first level
-$('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('back').onclick = toTitle; $('toMap').onclick = () => toMap();
-$('forever').onclick = forever; $('again').onclick = forever; $('home').onclick = $('quit').onclick = toTitle;
+$('play').onclick = () => play(); // the first visit goes straight into the first level
+$('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('toMap').onclick = $('home').onclick = () => toMap();
+const teased = f => () => { if (enoughDoors()) f(); else $('tale').textContent = 'That is for people who have beaten six doors.'; };
+$('forever').onclick = teased(() => forever()); $('again').onclick = () => forever(); $('today').onclick = teased(() => played() ? $('tale').textContent = 'One go a day. You had it. It was not pretty.' : daily());
+for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (mode !== 'title') Sound.start(); }); // the map can be the first thing on screen, and sound has to wait for a touch
 for (const k of ['pointerdown', 'wheel']) $('map').addEventListener(k, stay, { passive: true }); // looking round the map: no hurry
 $('retry').onclick = () => { $('retry').blur(); mode === 'play' ? attempt() : hurry(); }; $('share').onclick = share;
 $('pause').onclick = pause; $('resume').onclick = resume;
-$('skip').onclick = () => { save.skips++; delete save.paths[at.r]; roomDeaths = null; resume(); next(); };
-$('hint').onclick = () => { $('menuSay').textContent = ROOMS[at.r].loops[at.l].tip; $('hint').hidden = true; $('resume').focus(); };
-const soundText = () => { for (const k of ['music', 'sound']) $(k).textContent = `${k === 'music' ? 'Music' : 'Sound'} is ${save[k] ? 'on' : 'off'}`; Sound.set(save.music, save.sound); };
-for (const k of ['music', 'sound']) $(k).onclick = () => { save[k] = !save[k]; soundText(); store(); };
+$('skip').onclick = skip;
+$('hint').onclick = () => { $('menuSay').textContent = ROOMS[at.r].loops[at.l].tip; $('hint').hidden = helped = true; $('resume').focus(); };
+const ICONS = { music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', sound: 'M4 9.500v5h4l5 4v-13l-5 4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11' };
+for (const box of document.querySelectorAll('.icons')) box.insertAdjacentHTML('afterbegin', ['music', 'sound'].map(k => `<button class="round" data-k="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg></button>`).join(''));
+const soundText = () => { for (const b of document.querySelectorAll('[data-k]')) { const { k } = b.dataset; b.classList.toggle('off', !save[k]); b.setAttribute('aria-label', `${k === 'music' ? 'Music' : 'Sound'} is ${save[k] ? 'on' : 'off'}`); } Sound.set(save.music, save.sound); };
+const toggle = k => { save[k] = !save[k]; soundText(); store(); };
+for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => toggle(b.dataset.k);
 $('copy').onclick = async () => {
-  const text = run ? `One More Door: I got through ${run.doors} doors in the forever loop.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`;
+  const day = run && run.order, text = day ? `One More Door, ${save.daily.day}: ${plural(run.doors, 'door')} with three lives. ${'🚪'.repeat(Math.min(run.doors, 20))}💀 Beat that.` : run ? `One More Door: I got through ${plural(run.doors, 'door')} in the forever loop.` : save.key && $('endName').textContent === 'Home owner' ? `I got the spare key in One More Door. ${Road.stars(save)} stars, ${save.deaths} deaths.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`;
+  if (touch && navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; }
 };
 
@@ -250,7 +324,7 @@ function frame(now) {
   shake = Math.max(0, shake - dt); laugh = mode === 'dead' ? Math.min(1, laugh + dt * 9) : Math.max(0, laugh - dt * 9); if (mode === 'play' && mood === 'laugh') mood = 'idle';
   const def = ROOMS[at.r].loops[at.l], lit = !def.dark || mode === 'title' || (def.dark === 2 && s.still > .12); dim += ((lit ? 0 : 1) - dim) * Math.min(1, dt * (lit ? 14 : 7));
   const turn = def.view === 'flip' ? Math.PI : def.view === 'jump' ? s.jumps * Math.PI : def.view === 'tilt' ? (calm.matches ? .1 : Math.sin(clock * 1.3) * .17) : 0; spin += (turn - spin) * Math.min(1, dt * 11); squish *= .82; swirl = Math.max(0, swirl - dt * 1.5);
-  const slow = dt * (mode === 'clear' && timer < beat() && !calm.matches ? .45 : 1); ouch = Math.max(0, ouch - dt * 1.6);
+  const slow = dt * (mode === 'clear' && timer < beat() && !calm.matches ? .45 : 1); ouch = Math.max(0, ouch - dt * 1.6); crack = Math.max(0, crack - dt * .8);
   for (const b of bits) { b.vy += (b.paper ? 9 : 30) * slow; if (b.paper) b.vx *= 1 - slow * 1.5; b.x += b.vx * slow; b.y += b.vy * slow; b.life -= slow; } bits = bits.filter(b => b.life > 0);
   if (freeze > 0) { freeze -= dt; return paint(); }
   cam += (camTo() - cam) * Math.min(1, dt * 9);
@@ -285,11 +359,12 @@ function confetti(x, y, n) { for (let i = 0; i < (calm.matches ? 12 : n); i++) b
 function layout() {
   const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr; dpr = Math.min(2, devicePixelRatio || 1); // whole pixels keep the walls seamless
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const tall = h > w * .95, low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84), top = low ? 4 : slim ? 10 : 54, home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, words = home ? 200 : 78;
+  const tall = h > w * .95, low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84), top = low ? 4 : slim ? 10 : 54, home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, help = tall && !home && !$('offer').hidden ? 46 : 0, words = home ? 200 : 78 + help;
   $('hud').classList.toggle('slim', slim); // slim: counters go in the side margins so the room can be taller
   V = mode !== 'title' && s && s.wrap ? { x: 0, y: 0, w: 20, h: 11 } : { x: 1, y: 1, w: 18, h: 10 }; // rooms without edges show their outermost tiles too
   T = Math.floor(Math.min(w / (V.w + .3), tall ? h * .5 / V.h : (h - top - 4) / (V.h + 1.5)) * dpr) / dpr; ox = px((w - 20 * T) / 2);
   oy = px(top - V.y * T + (tall ? 0 : Math.max(0, h - top - (V.h + 1.5) * T) / 2));
+  $('offer').classList.toggle('under', tall); $('offer').style.top = tall ? oy + 11 * T + 8 + 'px' : '';
   const st = $('say').style, floor = oy + 11 * T; $('say').className = tall ? 'above' : 'beside';
   if (tall) { // phones: the devil gets everything between the room and the buttons
     const free = h - keys - floor - words, k = Math.max(20, Math.min(w / 5.6, free / 4.3)); D = { x: (w / 2 - ox) / T, y: (floor + words + (free - 4.05 * k) / 2 + 2.3 * k - oy) / T, k: k / T, tall };
@@ -365,7 +440,12 @@ function face(c) { // he glances at the trap you are about to walk into
   const at2 = up && Math.sin(clock * 2.2) > -.3 ? [up.x + (up.w || 1) / 2, up.y] : [p.x, p.y], flat = v => { let x = run && run.mirror ? 20 - v[0] : v[0], y = v[1] - cam; if (Math.cos(spin) < 0) { x = 20 - x; y = 12 - y; } return [x - D.x, y - D.y]; };
   const grow = 1 + laugh * (D.tall ? .1 : .7), k = D.k * grow, aim = flat(fell);
   g.save(); g.translate(D.x + (D.tall ? 0 : laugh * .35), D.y + (D.tall ? 0 : 1.75 * (D.k - k)) + 1.75 * k * ouch * .45); g.scale(k * (1 + ouch * .25), k * (1 - ouch * .45));
-  devil(g, c, { mood: s.stare && mode === 'play' ? ['shut', 'peek', 'stare'][s.look] : mood, face: grin, t: clock, look: flat(at2), aim: Math.atan2(aim[1], aim[0]), still: calm.matches }); g.restore();
+  devil(g, c, { mood: s.stare && mode === 'play' ? ['shut', 'peek', 'stare'][s.look] : mood, face: grin, t: clock, look: flat(at2), aim: Math.atan2(aim[1], aim[0]), still: calm.matches });
+  if (crack && laugh) { // your star, in his way: it hangs over him, then comes apart
+    const f = 1 - crack, split = Math.max(0, f - .22) * 2.2, path = new Path2D(STAR); g.globalAlpha = Math.min(1, crack * 3);
+    for (const k of [-1, 1]) { g.save(); g.translate(k * split * 1.1, -1.05 + split * split * 1.5 - Math.min(1, f * 9) * .2); g.rotate(k * split * .7); g.scale(.085, .085); g.translate(-12, -12); g.beginPath(); if (k < 0) { g.moveTo(-2, -2); g.lineTo(12, -2); g.lineTo(9.500, 7); g.lineTo(14, 12); g.lineTo(10.500, 24); g.lineTo(-2, 24); } else { g.moveTo(26, -2); g.lineTo(12, -2); g.lineTo(9.500, 7); g.lineTo(14, 12); g.lineTo(10.500, 24); g.lineTo(26, 24); } g.clip(); g.fillStyle = c[3]; g.fill(path); g.lineWidth = 1.6; g.strokeStyle = c[2]; g.stroke(path); g.restore(); }
+  }
+  g.restore();
 }
 // The same devil on the map, the pause menu and the result card.
 function portraits() {
@@ -395,7 +475,7 @@ function paintDance() {
   q.lineCap = 'round'; q.strokeStyle = c[2]; q.lineWidth = .12; for (const [x, a] of [[-.24, m.l], [.24, m.r]]) { q.beginPath(); q.moveTo(x, -.42); q.lineTo(x + Math.cos(a) * .36, -.42 + Math.sin(a) * .36); q.stroke(); }
   guy(-.3, -.8, c[2], '#fff', { face: m.face, walk: b, moving: true, squish: m.squish, scarf: c[3] }); q.restore();
   if (!soft) for (let i = 0; i < 26; i++) { const y = (i * 1.7 + t * (1.4 + i % 3 * .5)) % 9 - .5; q.save(); q.translate((i * 2.93 + Math.sin(t * 2 + i) * .3) % 10, y); q.rotate(i + t * 3); q.scale(1, Math.sin(t * 6 + i)); rect(-.1, -.07, .2, .14, [c[3], '#fff', '#ffd23f', '#5ff0dc', '#ff8fb1'][i % 5]); q.restore(); }
-  q.fillStyle = c[2]; q.textAlign = 'center'; q.font = `1.25px ${big}`; q.fillText(`Level ${at.r + 1} beaten`, 5, 1.45); q.font = `.62px ${big}`; q.fillText(n ? `with ${n} ${n === 1 ? 'death' : 'deaths'}` : 'without dying once', 5, 2.3);
+  q.fillStyle = c[2]; q.textAlign = 'center'; q.font = `1.25px ${big}`; q.fillText(`${name(at.r)} beaten`, 5, 1.45); q.font = `.62px ${big}`; q.fillText(n ? `with ${n} ${n === 1 ? 'death' : 'deaths'}` : 'without dying once', 5, 2.3);
   q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `.62px ${big}`; q.fillText('One More Door', .5, 9.35);
   q.save(); q.translate(8.5, 9.05); q.scale(.42, .42); devil(q, c, { mood: 'sulk', t, look: [-1, -.6], still: soft }); q.restore(); g = main;
 }
@@ -459,4 +539,4 @@ function paint() {
   g.restore(); face(c);
 }
 addEventListener('resize', () => { layout(); if (mode === 'map') { const a = auto; toMap(WorldMap.chosen); auto = a; } });
-soundText(); toTitle(); requestAnimationFrame(frame);
+soundText(); begun() ? toMap() : toTitle(); requestAnimationFrame(frame);

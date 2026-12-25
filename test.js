@@ -1,5 +1,5 @@
 // node test.js [room or room.door ...] : proves every level can be beaten, including with everything the level can learn about you.
-const assert = require('assert'), Sim = require('./sim.js'), ROOMS = require('./levels.js');
+const assert = require('assert'), Sim = require('./sim.js'), ROOMS = require('./levels.js'), Road = require('./map.js');
 const ACTS = [[1, 0], [1, 1], [0, 0], [0, 1], [-1, 0], [-1, 1]].map(([x, j]) => ({ x, j: !!j })), HOLD = 8; // a decision every 0.13 s
 
 const feel = p => [Math.round(p.x * 3), Math.round(p.y * 3), Math.round(p.vx / 4), Math.round(p.vy / 5), +p.ground, p.size, p.airj];
@@ -56,6 +56,21 @@ function stuck(room, loop, acts) {
     if (!solve(room, loop, {}, 40000, Sim.clone(s), known)) return `${s.p.x.toFixed(1)},${s.p.y.toFixed(1)}`;
   }
   return '';
+}
+
+// The road: nobody runs out of places to go, and stars never stand in the way of the last room.
+{
+  const main = ROOMS.filter(r => !r.bonus).length, home = main - 1, fresh = () => ({ past: {}, stars: {}, lost: {}, top: 0 }), list = s => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, s, r));
+  assert(ROOMS.every((r, i) => !!r.bonus === i >= main), 'bonus rooms go last');
+  assert.deepEqual(list(fresh()), [0, 1, 2]);
+  let s = fresh(); s.past[0] = 1; assert.deepEqual(list(s), [0, 1, 2, 3]); // a win opens one more
+  s = fresh(); s.past[2] = 1; assert.equal(Road.next(ROOMS, s, 2), 3); assert(Road.open(ROOMS, s, 5) && !Road.open(ROOMS, s, 6));
+  s = fresh(); for (let r = 0, n = 0; r !== home; n++) { assert(n < 99 && Road.open(ROOMS, s, r), 'the road stops at ' + r); s.past[r] = 1; r = Road.next(ROOMS, s, r); } // straight through, without a single star
+  s = fresh(); for (let r = 1; r < home; r++) s.past[r] = 1; assert(!Road.open(ROOMS, s, home)); assert.equal(Road.next(ROOMS, s, home - 1), 0); // back for the one left behind
+  s = fresh(); s.lost[20] = 3; assert(Road.open(ROOMS, s, 20) && !Road.open(ROOMS, s, 19)); // been there already
+  s = fresh(); s.stars = { 0: 3 }; s.top = 30; assert(Road.open(ROOMS, s, main) && !Road.open(ROOMS, s, main + 1));
+  assert(ROOMS.every(r => !r.bonus || r.bonus <= main * 3), 'the main road alone has enough stars');
+  assert.deepEqual([0, 3, 4, 11, 12].map(Road.earned), [3, 3, 2, 2, 1]); for (let d = 4; d < 60; d++) assert(Road.stake(d) >= 5 && (d < 10 || Road.stake(d) < d));
 }
 
 let bad = 0;

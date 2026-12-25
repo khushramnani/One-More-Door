@@ -1,12 +1,33 @@
+// What is open, and what the stars are worth. Rules only, so test.js can check them.
+// save.past = rooms beaten or skipped, save.top = the most stars ever held: losing a bet never closes a bonus room again.
+const Road = {
+  AHEAD: 3, // rooms open past the furthest one beaten or skipped
+  earned: deaths => deaths < 4 ? 3 : deaths < 12 ? 2 : 1,
+  stars: save => Object.values(save.stars).reduce((a, b) => a + b, 0),
+  stake: deaths => Math.max(5, Math.ceil(deaths / 2)), // double or nothing: again, with fewer deaths than this
+  open(rooms, save, r) {
+    if (rooms[r].bonus) return Math.max(save.top || 0, Road.stars(save)) >= rooms[r].bonus;
+    const main = rooms.map((_, i) => i).filter(i => !rooms[i].bonus), home = main[main.length - 1];
+    if (r === home) return !!save.done || main.every(i => i === home || save.past[i]);
+    return !!save.past[r] || !!(save.lost || {})[r] || r <= Math.max(-1, ...main.filter(i => i !== home && save.past[i])) + Road.AHEAD; // a room you have already been in stays open
+  },
+  // Where the road leads after room r: on to something not done yet, then to whatever was left behind, and never to a locked room.
+  next(rooms, save, r) {
+    const todo = rooms.map((_, i) => i).filter(i => !rooms[i].bonus && !save.past[i] && Road.open(rooms, save, i));
+    return todo.find(i => i > r) ?? todo[0] ?? (r + 1 < rooms.length && Road.open(rooms, save, r + 1) ? r + 1 : r);
+  }
+};
+if (typeof module !== 'undefined') module.exports = Road;
+const STAR = 'M12 2l3 6.5 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z', starSvg = (on, cls = '') => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''} ${cls}" aria-hidden="true"><path d="${STAR}"/></svg>`;
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h1.500v11h-13V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z"/></svg>';
 // The map: a road through every room, bottom to top, chasing the stolen door. The scenery is one canvas that travels
 // with the scroll and is painted again every frame; the doors on the road are real buttons on top of it.
 const WorldMap = (() => {
   const STEP = 92, HEAD = 150, FOOT = 40, SPARE = .35; // SPARE: how much of a screen is painted above and below the visible part
   const { sin, cos, abs, floor, min, max, PI } = Math;
-  let nodes = [], rooms = [], chosen = 0, onPick = () => {}, W = 0, H = 0, line = null, sky = null, skyTop = 0, wild = {}, puffs = [];
+  let nodes = [], rooms = [], chosen = 0, home = 0, onPick = () => {}, onPeek = () => {}, W = 0, H = 0, line = null, sky = null, skyTop = 0, wild = {}, puffs = [];
   let me = 0, walk = null, lift = 46, legs = 0, face = 1, runner = 0, dash = 0, wait = 0; // me and runner are places on the road: 3.5 is half way between door 3 and door 4
-  const open = (i, save) => !nodes[i].l || save.seen[i] || i <= save.max; // every room is open; its later doors, the dots, have to be reached
-  const starSvg = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}"><path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z"/></svg>`;
+  const open = (i, save) => Road.open(ROOMS, save, nodes[i].r) && (!nodes[i].l || save.seen[i] || i <= save.max); // later doors of a room, the dots, have to be reached
   const ease = a => a * a * (3 - 2 * a), rnd = (i, k) => { const v = sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - floor(v); };
 
   // ---- how each landmark moves. i = which of its shapes; look = where the little guy is. r turns and sx, sy stretch about px, py; a = opacity.
@@ -41,11 +62,14 @@ const WorldMap = (() => {
     t => ({ y: -66 * drop(t + .8), r: .1 * drop(t + .8) }), // the anvil
     (t, i) => i && { sx: 1 + .1 * sin(t * 2 + i), sy: 1 + .1 * sin(t * 2.6 + i * 2), py: -60 }, // wet paint
     t => ({ sx: 1 + .32 * sin(t * 1.4), sy: 1 + .32 * sin(t * 1.4) }), // small, big, small
-    (t, i) => i === 3 ? { a: t % 1.2 < .6 ? 1 : .35, r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) } : { r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) }]; // a house party
+    (t, i) => i === 3 ? { a: t % 1.2 < .6 ? 1 : .35, r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) } : { r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) }, // a house party
+    (t, i) => i === 1 && { r: -.6 * hop(t, 2.8), px: -50, py: -46 }, // something wants out of the chest
+    (t, i) => i === 3 ? { r: t * 2.6, py: -56 } : { r: t % 2 < .6 ? sin(t * 45) * .07 : 0 }, // late, late, late
+    t => ({ sx: cos(t * 1.5), y: -10 - 9 * sin(t * 2) })]; // the key
   // ---- what is in the air: [shape, how many, speed right, speed down, size, colour]. A shape is a letter to write, or one of the names in bit().
   const AIR = [['leaf', 9, 26, 18, 7, 'a'], ['fang', 12, 0, 46, 9, 'w'], ['dot', 14, 0, 60, 3, 'd'], ['?', 9, 0, -26, 24, 'a'], ['puff', 9, 6, -34, 11, 'w'], ['«', 10, -60, 0, 26, 'w'], ['ˆ', 11, 0, -60, 34, 'a'], ['leaf', 9, -16, 26, 8, 'w'], ['ring', 13, 8, -34, 9, 'w'], ['?!', 7, 10, -18, 20, 'a'],
     ['glow', 18, 7, -5, 4, 'a'], ['dash', 12, 70, 0, 14, 'a'], ['box', 11, 12, 30, 8, 'a'], ['bird', 7, 46, -5, 9, 'd'], ['Z', 9, 14, -26, 25, 'w'], ['eye', 9, 0, 0, 9, 'w'], ['dash', 22, 260, 12, 34, 'w'], ['paper', 26, 6, 62, 6, 'a'], ['key', 9, 0, 34, 9, 'a'], ['dash', 14, 170, -20, 26, 'w'],
-    ['star', 26, -6, 0, 5, 'w'], ['ball', 11, 20, 0, 9, 'a'], ['!', 11, 0, -30, 27, 'a'], ['star', 16, 0, 8, 7, 'w'], ['dot', 18, 0, -80, 3, 'a'], ['drip', 12, 0, 52, 6, 'a'], ['ring', 12, 0, -30, 14, 'a'], ['paper', 30, 0, -52, 6, 'a']];
+    ['star', 26, -6, 0, 5, 'w'], ['ball', 11, 20, 0, 9, 'a'], ['!', 11, 0, -30, 27, 'a'], ['star', 16, 0, 8, 7, 'w'], ['dot', 18, 0, -80, 3, 'a'], ['drip', 12, 0, 52, 6, 'a'], ['ring', 12, 0, -30, 14, 'a'], ['paper', 30, 0, -52, 6, 'a'], ['glow', 20, 3, 6, 4, 'a'], ['dash', 24, 330, 0, 26, 'w'], ['key', 14, 0, -26, 9, 'd']];
   function bit(q, kind, n, t, s, c) {
     q.fillStyle = q.strokeStyle = c; q.lineWidth = max(1.5, s * .22); q.lineCap = 'round'; const disc = (x, y, r) => { q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
     if (kind === 'dot') disc(0, 0, s); else if (kind === 'puff') { disc(0, 0, s); disc(s * .9, s * .2, s * .7); }
@@ -65,7 +89,7 @@ const WorldMap = (() => {
     else { q.rotate(sin(t * 1.4 + n) * .25); if (kind === '«' && n % 2) q.scale(-1, 1); q.font = `${s}px "Lilita One", "Arial Black", sans-serif`; q.textAlign = 'center'; q.fillText(kind, 0, s * .35); }
   }
 
-  function build(save) {
+  function build(save, fresh) {
     const box = $('land'); W = $('map').clientWidth; const amp = min(W * .27, 230), tall = ROOMS.map(r => HEAD + FOOT + (r.loops.length - 1) * STEP); H = tall.reduce((a, b) => a + b, 0) + 130;
     let bottom = H, html = '<canvas id="scene" aria-hidden="true"></canvas>'; nodes = []; rooms = [];
     ROOMS.forEach((room, r) => {
@@ -79,14 +103,14 @@ const WorldMap = (() => {
     });
     line = new Path2D(nodes.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = nodes[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join(''));
     html += nodes.map((n, i) => {
-      const c = LOOKS[n.r], ok = open(i, save), stars = save.stars[n.r] || 0;
-      return `<button class="node ${n.l ? 'stone' : 'gate'}" data-i="${i}" ${ok ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}, door ${n.l + 1} of ${ROOMS[n.r].loops.length}${ok ? '' : ', locked'}">${n.l ? '' : n.r + 1}</button>`
-        + (n.l ? '' : `<span class="stars" style="left:${n.x}px;top:${n.y + 34}px;background:${c[2]}" ${ok ? '' : 'hidden'} aria-hidden="true">${[1, 2, 3].map(k => starSvg(stars >= k)).join('')}</span>`);
+      const c = LOOKS[n.r], ok = open(i, save), stars = save.stars[n.r] || 0, shut = !ok && !n.l, extra = ROOMS[n.r].bonus; // a locked room keeps its name and can be looked at
+      return `<button class="node ${n.l ? 'stone' : 'gate'} ${shut ? 'shut' : ''} ${!n.l && fresh.includes(n.r) ? 'fresh' : ''}" data-i="${i}" ${ok || shut ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}, door ${n.l + 1} of ${ROOMS[n.r].loops.length}${ok ? '' : ', locked'}">${n.l ? '' : extra ? '+' + (n.r - home) : n.r + 1}</button>`
+        + (n.l ? '' : `<span class="stars" style="left:${n.x}px;top:${n.y + 34}px;background:${c[2]}" aria-hidden="true">${shut ? extra ? `${starSvg(1)}<b>${extra}</b>` : LOCK : [1, 2, 3].map(k => starSvg(stars >= k)).join('')}</span>`);
     }).join('') + '<canvas class="actor" id="runner" aria-hidden="true"></canvas><canvas class="actor" id="me" aria-hidden="true"></canvas>';
     box.style.height = H + 'px'; box.innerHTML = html; sky = $('scene'); skyTop = -1e9; puffs = []; wild = {};
     for (const id of ['me', 'runner']) $(id).width = $(id).height = 240;
     box.onclick = e => {
-      const b = e.target.closest('.node'); if (b) { if (!b.disabled) go(+b.dataset.i); return; }
+      const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) onPeek(nodes[+b.dataset.i].r); else if (!b.disabled) go(+b.dataset.i); return; }
       const o = box.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top; // poke the scenery
       for (const a of rooms) for (const [mx, my, k] of a.marks) if (abs(x - mx) < 65 * k && y < my + 15 && y > my - 125 * k) { wild[a.r] = clock; Sound.play(pick(['spring', 'boing', 'mod', 'poof', 'size'])); $('tale').textContent = pick(['Hands off my things.', 'Do that again. I dare you.', 'That was expensive.', 'It bites, you know.', 'Stop poking my world.']); return; }
     };
@@ -139,7 +163,8 @@ const WorldMap = (() => {
     q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 240, 240); q.setTransform(size * 2, 0, 0, size * 2, 120, 200); g = q; draw(q); g = keep;
   }
   function draw(dt) {
-    const t = calm.matches ? 1 : clock, last = nodes.length - 1; puffs = puffs.filter(p => (p.life -= dt) > 0);
+    const t = calm.matches ? 1 : clock, last = max(chosen, nodes.findLastIndex(n => n.r === home)); // it is his front door: it runs home, not into the attic
+    puffs = puffs.filter(p => (p.life -= dt) > 0);
     if (wait > 0 && (wait -= dt) <= 0) { scroll(chosen, true); walk = { from: me, to: chosen, t: 0, dur: 1.05, lure: true }; }
     if (walk) {
       walk.t += dt; const a = min(1, walk.t / walk.dur), x = spot(me).x; me = walk.from + (walk.to - walk.from) * ease(a); const p = spot(me); if (abs(p.x - x) > .2) face = p.x > x ? 1 : -1;
@@ -157,8 +182,8 @@ const WorldMap = (() => {
   }
   return {
     // from: where the little guy walks in from, when he has just finished a room
-    show(save, stages, i, from, cb) {
-      onPick = cb; chosen = i; build(save); mark(i); me = from ?? i; walk = null; dash = 0; wait = 0; lift = nodes[floor(me)].l ? 16 : 46; runner = min(nodes.length - 1, from === null ? i + 1.5 : i); scroll(me);
+    show(save, i, from, fresh, cb, peek) {
+      onPick = cb; onPeek = peek; chosen = i; home = ROOMS.findLastIndex(r => !r.bonus); build(save, fresh); mark(i); me = from ?? i; walk = null; dash = 0; wait = 0; lift = nodes[floor(me)].l ? 16 : 46; runner = from === null ? min(i + 1.5, max(i, nodes.findLastIndex(n => n.r === home))) : i; scroll(me);
       if (from !== null) { if (calm.matches) { me = i; scroll(i); } else wait = .45; }
       cb(i); draw(0);
     },
