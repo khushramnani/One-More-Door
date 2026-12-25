@@ -1,42 +1,167 @@
-// The map: a road through every room, bottom to top, chasing the stolen door.
+// The map: a road through every room, bottom to top, chasing the stolen door. The scenery is one canvas that travels
+// with the scroll and is painted again every frame; the doors on the road are real buttons on top of it.
 const WorldMap = (() => {
-  const STEP = 92, HEAD = 150, FOOT = 40;
-  let nodes = [], chosen = 0, onPick = () => {};
-  const open = (i, save) => !nodes[i].l || save.seen[i] || i <= save.max; // every room is open; its 'again' doors have to be reached
+  const STEP = 92, HEAD = 150, FOOT = 40, SPARE = .35; // SPARE: how much of a screen is painted above and below the visible part
+  const { sin, cos, abs, floor, min, max, PI } = Math;
+  let nodes = [], rooms = [], chosen = 0, onPick = () => {}, W = 0, H = 0, line = null, sky = null, skyTop = 0, wild = {}, puffs = [];
+  let me = 0, walk = null, lift = 46, legs = 0, face = 1, runner = 0, dash = 0, wait = 0; // me and runner are places on the road: 3.5 is half way between door 3 and door 4
+  const open = (i, save) => !nodes[i].l || save.seen[i] || i <= save.max; // every room is open; its later doors, the dots, have to be reached
   const starSvg = on => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''}"><path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z"/></svg>`;
+  const ease = a => a * a * (3 - 2 * a), rnd = (i, k) => { const v = sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - floor(v); };
 
-  function build(save, stages) {
-    const box = $('land'), w = $('map').clientWidth, amp = Math.min(w * .27, 230), tall = ROOMS.map(r => HEAD + FOOT + (r.loops.length - 1) * STEP), H = tall.reduce((a, b) => a + b, 0) + 130;
-    let bottom = H, html = ''; nodes = [];
+  // ---- how each landmark moves. i = which of its shapes; look = where the little guy is. r turns and sx, sy stretch about px, py; a = opacity.
+  const hop = (t, every = 1.6) => { const p = t % every / .5; return p < 1 ? sin(p * PI) : 0; };
+  const drop = t => { const p = t % 2.4 / 2.4; return p < .6 ? ease(p / .6) : p < .7 ? 1 - ((p - .6) / .1) ** 2 : 0; }; // slowly up, then down with a bang
+  const blink = t => t % 3.4 < .16 ? .08 : 1;
+  const ACTS = [
+    (t, i) => i && { r: sin(t * 2.2) * .16, py: -80 }, // the signpost wobbles
+    t => ({ sy: .62 + .38 * abs(sin(t * 3)), sx: 1.08 - .08 * abs(sin(t * 3)) }), // chomp
+    t => ({ y: -46 * drop(t), sy: t % 2.4 > 1.68 && t % 2.4 < 1.85 ? .8 : 1 }), // the weight
+    (t, i) => ({ y: -26 * hop(t + (i >> 1) * .4) }), // three doors take turns
+    (t, i) => i === 2 ? { y: -5 - 5 * sin(t * 2), sx: 1 + .25 * sin(t * 3), a: .6 + .4 * sin(t * 2) } : { r: .04 * sin(t * 2) }, // tea
+    (t, i) => i && { sx: cos(t * 1.7 + i) }, // left is right
+    t => ({ r: (floor(t / 2) + ease(min(1, t % 2 / .4))) * PI, py: -50 }), // which way is up
+    t => ({ x: 24 * sin(t * 1.1), y: -6 * abs(sin(t * 10)) * abs(cos(t * 1.1)) }), // the armchair creeps about
+    t => ({ x: 30 * sin(t * .9), r: -.2 * cos(t * .9) }), // skating
+    (t, i) => i < 2 && { y: -26 * hop(t + i * .7), r: .12 * sin(t * 6) * hop(t + i * .7) }, // things jump out of the box
+    (t, i) => i === 1 && { a: sin(t * 13) + sin(t * 7.3) > 1 ? .2 : 1 }, // a bad lamp
+    t => ({ sx: .84 + .16 * sin(t * 2), sy: 1.08 - .08 * sin(t * 2) }), // squeeze
+    t => ({ r: sin(t * 1.7) * .4, py: -95 }), // the picture swings
+    t => ({ sy: 1.12 + .14 * sin(t * 1.5) }), // the tower keeps growing
+    (t, i) => !i && { sy: 1 + .22 * sin(t * 1.6), py: -30 }, // snoring
+    (t, i, look) => i && { sy: blink(t), py: -68, x: i > 1 ? look[0] * (i > 2 ? 15 : 9) : 0, y: i > 1 ? look[1] * (i > 2 ? 9 : 5) : 0 }, // it watches you
+    t => ({ x: 28 * sin(t * 1.1), y: -14 + 16 * sin(t * 2.2), r: .3 * sin(t * 1.1) }), // kite
+    t => ({ y: -22 * hop(t), r: hop(t) * sin(t * 30) * .12 }), // something is in the present
+    (t, i) => i && { r: t % 2.2 < .7 ? sin(t * 42) * .08 : 0 }, // ding
+    t => ({ x: 14 * sin(t * .7), y: -20 - 20 * sin(t * 1.2) }), // balloon
+    (t, i) => i === 1 ? { r: sin(t * .8) * .35, y: 6 * sin(t), py: -62 } : { y: 6 * sin(t) }, // planet
+    t => ({ sy: 1 - .2 * sin(t * 5), sx: 1 + .1 * sin(t * 5) }), // boing
+    (t, i) => i && { sy: t % 1.7 < .3 ? .6 : 1, py: -12 }, // somebody keeps pressing it
+    (t, i) => i === 2 ? { x: 16 * sin(t * 1.5), a: .5 + .5 * sin(t * 3) } : { r: 0 }, // a shine crosses the mirror
+    t => ({ y: -66 * drop(t + .8), r: .1 * drop(t + .8) }), // the anvil
+    (t, i) => i && { sx: 1 + .1 * sin(t * 2 + i), sy: 1 + .1 * sin(t * 2.6 + i * 2), py: -60 }, // wet paint
+    t => ({ sx: 1 + .32 * sin(t * 1.4), sy: 1 + .32 * sin(t * 1.4) }), // small, big, small
+    (t, i) => i === 3 ? { a: t % 1.2 < .6 ? 1 : .35, r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) } : { r: .05 * sin(t * 2.5), sy: 1 + .07 * sin(t * 5) }]; // a house party
+  // ---- what is in the air: [shape, how many, speed right, speed down, size, colour]. A shape is a letter to write, or one of the names in bit().
+  const AIR = [['leaf', 9, 26, 18, 7, 'a'], ['fang', 12, 0, 46, 9, 'w'], ['dot', 14, 0, 60, 3, 'd'], ['?', 9, 0, -26, 24, 'a'], ['puff', 9, 6, -34, 11, 'w'], ['«', 10, -60, 0, 26, 'w'], ['ˆ', 11, 0, -60, 34, 'a'], ['leaf', 9, -16, 26, 8, 'w'], ['ring', 13, 8, -34, 9, 'w'], ['?!', 7, 10, -18, 20, 'a'],
+    ['glow', 18, 7, -5, 4, 'a'], ['dash', 12, 70, 0, 14, 'a'], ['box', 11, 12, 30, 8, 'a'], ['bird', 7, 46, -5, 9, 'd'], ['Z', 9, 14, -26, 25, 'w'], ['eye', 9, 0, 0, 9, 'w'], ['dash', 22, 260, 12, 34, 'w'], ['paper', 26, 6, 62, 6, 'a'], ['key', 9, 0, 34, 9, 'a'], ['dash', 14, 170, -20, 26, 'w'],
+    ['star', 26, -6, 0, 5, 'w'], ['ball', 11, 20, 0, 9, 'a'], ['!', 11, 0, -30, 27, 'a'], ['star', 16, 0, 8, 7, 'w'], ['dot', 18, 0, -80, 3, 'a'], ['drip', 12, 0, 52, 6, 'a'], ['ring', 12, 0, -30, 14, 'a'], ['paper', 30, 0, -52, 6, 'a']];
+  function bit(q, kind, n, t, s, c) {
+    q.fillStyle = q.strokeStyle = c; q.lineWidth = max(1.5, s * .22); q.lineCap = 'round'; const disc = (x, y, r) => { q.beginPath(); q.arc(x, y, r, 0, 7); q.fill(); };
+    if (kind === 'dot') disc(0, 0, s); else if (kind === 'puff') { disc(0, 0, s); disc(s * .9, s * .2, s * .7); }
+    else if (kind === 'glow') { const f = max(0, sin(t * 2 + n * 2)); q.globalAlpha *= f; disc(0, 0, s); q.globalAlpha *= .25; disc(0, 0, s * 3.2); }
+    else if (kind === 'ring') { q.beginPath(); q.arc(0, 0, s * (.6 + rnd(n, 5) * .8), 0, 7); q.stroke(); disc(-s * .25, -s * .3, s * .14); }
+    else if (kind === 'dash') { q.beginPath(); q.moveTo(-s, 0); q.lineTo(s, 0); q.stroke(); }
+    else if (kind === 'fang') { q.rotate(sin(t + n)); q.beginPath(); q.moveTo(-s * .6, -s); q.lineTo(s * .6, -s); q.lineTo(0, s); q.fill(); }
+    else if (kind === 'leaf') { q.rotate(t * 1.5 + n); q.beginPath(); q.ellipse(0, 0, s, s * .4, 0, 0, 7); q.fill(); }
+    else if (kind === 'box') { q.rotate(t + n); q.strokeRect(-s, -s, s * 2, s * 2); }
+    else if (kind === 'paper') { q.rotate(n + t * 3); q.scale(1, sin(t * 6 + n)); q.fillStyle = [c, '#fff', '#ffd23f', '#5ff0dc', '#ff8fb1'][n % 5]; q.fillRect(-s, -s * .7, s * 2, s * 1.4); }
+    else if (kind === 'bird') { const f = sin(t * 9 + n) * s * .7; q.beginPath(); q.moveTo(-s, -f); q.quadraticCurveTo(-s * .3, -s * .3, 0, 0); q.quadraticCurveTo(s * .3, -s * .3, s, -f); q.stroke(); }
+    else if (kind === 'star') { const f = s * (.35 + .65 * abs(sin(t * 1.6 + n * 1.7))); q.beginPath(); for (let i = 0; i < 8; i++) { const a = i * PI / 4, k = i % 2 ? f * .3 : f; q.lineTo(cos(a) * k, sin(a) * k); } q.fill(); }
+    else if (kind === 'eye') { q.scale(1, (t + n * .9) % 4 < 1 ? 0 : 1); q.beginPath(); q.ellipse(0, 0, s * 1.3, s * .8, 0, 0, 7); q.fill(); q.fillStyle = '#111'; disc(sin(t * 1.3 + n) * s * .5, 0, s * .42); }
+    else if (kind === 'ball') { q.translate(0, -abs(sin(t * 3 + n)) * 70); disc(0, 0, s); q.fillStyle = '#ffffff70'; disc(-s * .3, -s * .3, s * .3); }
+    else if (kind === 'key') { q.rotate(sin(t * 2 + n) * .8); q.beginPath(); q.arc(-s * .7, 0, s * .5, 0, 7); q.moveTo(-s * .2, 0); q.lineTo(s, 0); q.lineTo(s, s * .5); q.moveTo(s * .5, 0); q.lineTo(s * .5, s * .5); q.stroke(); }
+    else if (kind === 'drip') { q.beginPath(); q.moveTo(0, -s * 2.2); q.quadraticCurveTo(s, 0, s * .8, s * .3); q.arc(0, s * .3, s * .8, 0, PI); q.quadraticCurveTo(-s, 0, 0, -s * 2.2); q.fill(); }
+    else { q.rotate(sin(t * 1.4 + n) * .25); if (kind === '«' && n % 2) q.scale(-1, 1); q.font = `${s}px "Lilita One", "Arial Black", sans-serif`; q.textAlign = 'center'; q.fillText(kind, 0, s * .35); }
+  }
+
+  function build(save) {
+    const box = $('land'); W = $('map').clientWidth; const amp = min(W * .27, 230), tall = ROOMS.map(r => HEAD + FOOT + (r.loops.length - 1) * STEP); H = tall.reduce((a, b) => a + b, 0) + 130;
+    let bottom = H, html = '<canvas id="scene" aria-hidden="true"></canvas>'; nodes = []; rooms = [];
     ROOMS.forEach((room, r) => {
-      const h = tall[r] + (r ? 0 : 130), c = LOOKS[r], top = bottom - h, wave = (y, a, k, p) => { let d = `M0 ${h + 60}V${y}`; for (let x = 0; x <= w + 24; x += 24) d += `L${x} ${(y + Math.sin(x / k + p) * a).toFixed(1)}`; return d + `V${h + 60}Z`; };
-      room.loops.forEach((_, l) => { const i = nodes.length; nodes.push({ r, l, x: w / 2 + Math.sin(i * .82 + .5) * amp, y: bottom - (r ? 0 : 130) - FOOT - (l ? HEAD - 40 + (l - 1) * STEP + 12 : 50) }); });
-      const n = nodes[nodes.length - room.loops.length], s = n.x > w / 2 ? -1 : 1, mx = s < 0 ? Math.max(70, w * .2) : Math.min(w - 70, w * .8);
-      const side = nodes[nodes.length - 1].x > w / 2 ? 'left' : 'right';
-      html += `<svg class="ground" style="top:${top - 60}px;height:${h + 61}px;z-index:${29 - r}" viewBox="0 0 ${w} ${h + 60}" preserveAspectRatio="none" aria-hidden="true"><path fill="${c[0]}" d="${wave(34, 14, 95, r * 2)}"/><path fill="${c[1]}" d="${wave(h * .52, 22, 130, r + 1)}"/><path fill="${mix(c[1], c[2], .16)}" d="${wave(h - 8, 12, 80, r * 3)}"/>${markSvg(r, mx, h - (r ? 62 : 192), w < 600 ? .8 : 1.15)}${w > 760 ? markSvg(r, s < 0 ? w * .93 : w * .07, h * .74, .8) + markSvg(r, s < 0 ? w * .82 : w * .18, h * .9, .55) : ''}</svg>
-        <h3 style="top:${bottom - h + 58}px;${side}:max(18px,${w / 2 - 360}px);text-align:${side};color:${parseInt(c[0].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`;
-      bottom = top;
+      const h = tall[r] + (r ? 0 : 130), c = LOOKS[r], base = bottom - (r ? 0 : 130);
+      room.loops.forEach((_, l) => { const i = nodes.length; nodes.push({ r, l, x: W / 2 + sin(i * .82 + .5) * amp, y: base - FOOT - (l ? HEAD - 40 + (l - 1) * STEP + 12 : 50) }); });
+      const n = nodes[nodes.length - room.loops.length], left = n.x > W / 2, side = nodes[nodes.length - 1].x > W / 2 ? 'left' : 'right', k = W < 600 ? .9 : 1.3;
+      const marks = [[left ? max(70, W * .2) : min(W - 70, W * .8), base - 118, k]]; if (W > 760) marks.push([left ? W * .93 : W * .07, bottom - 60 - h * .26, .9], [left ? W * .82 : W * .18, bottom - 60 - h * .1, .6]);
+      rooms.push({ r, c, top: bottom - h, bottom, h, marks, peek: left ? W * .74 : W * .26 });
+      html += `<h3 style="top:${bottom - h + 58}px;${side}:max(18px,${W / 2 - 360}px);text-align:${side};color:${parseInt(c[0].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`;
+      bottom -= h;
     });
-    const road = list => list.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = list[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join('');
-    html += `<svg class="road" style="height:${H}px" viewBox="0 0 ${w} ${H}" aria-hidden="true"><path d="${road(nodes)}" stroke="#00000030" stroke-width="22"/><path d="${road(nodes)}" stroke="#fff" stroke-width="12"/></svg>`;
+    line = new Path2D(nodes.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = nodes[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join(''));
     html += nodes.map((n, i) => {
       const c = LOOKS[n.r], ok = open(i, save), stars = save.stars[n.r] || 0;
-      return `<button class="node ${n.l ? 'stone' : 'gate'}" data-i="${i}" ${ok ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}${n.l ? ', again '.repeat(n.l) : ''}${ok ? '' : ', locked'}">${n.l ? 'again' : n.r + 1}</button>`
+      return `<button class="node ${n.l ? 'stone' : 'gate'}" data-i="${i}" ${ok ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}, door ${n.l + 1} of ${ROOMS[n.r].loops.length}${ok ? '' : ', locked'}">${n.l ? '' : n.r + 1}</button>`
         + (n.l ? '' : `<span class="stars" style="left:${n.x}px;top:${n.y + 34}px;background:${c[2]}" ${ok ? '' : 'hidden'} aria-hidden="true">${[1, 2, 3].map(k => starSvg(stars >= k)).join('')}</span>`);
-    }).join('') + `<div id="me"></div>`;
-    box.style.height = H + 'px'; box.innerHTML = html;
-    box.onclick = e => { const b = e.target.closest('.node'); if (b && !b.disabled) { chosen = +b.dataset.i; pick(chosen); onPick(chosen); } };
+    }).join('') + '<canvas class="actor" id="runner" aria-hidden="true"></canvas><canvas class="actor" id="me" aria-hidden="true"></canvas>';
+    box.style.height = H + 'px'; box.innerHTML = html; sky = $('scene'); skyTop = -1e9; puffs = []; wild = {};
+    for (const id of ['me', 'runner']) $(id).width = $(id).height = 240;
+    box.onclick = e => {
+      const b = e.target.closest('.node'); if (b) { if (!b.disabled) go(+b.dataset.i); return; }
+      const o = box.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top; // poke the scenery
+      for (const a of rooms) for (const [mx, my, k] of a.marks) if (abs(x - mx) < 65 * k && y < my + 15 && y > my - 125 * k) { wild[a.r] = clock; Sound.play(pick(['spring', 'boing', 'mod', 'poof', 'size'])); $('tale').textContent = pick(['Hands off my things.', 'Do that again. I dare you.', 'That was expensive.', 'It bites, you know.', 'Stop poking my world.']); return; }
+    };
   }
-  function place(i) { const n = nodes[i], me = $('me'); me.innerHTML = GUY(LOOKS[n.r]); me.style.left = n.x + 'px'; me.style.top = n.y - (n.l ? 22 : 46) + 'px'; }
-  function pick(i) { place(i); document.querySelectorAll('.node').forEach(b => b.classList.toggle('now', +b.dataset.i === i)); }
+  // A place on the road between two doors.
+  function spot(u) {
+    const i = max(0, min(nodes.length - 1, floor(u))), a = nodes[i], b = nodes[min(i + 1, nodes.length - 1)], t = u - i;
+    return { x: a.x + (b.x - a.x) * ease(t), y: a.y + (b.y - a.y) * (1.5 * t * (1 - t) + t ** 3), r: t < .5 ? a.r : b.r };
+  }
+  const mark = i => document.querySelectorAll('.node').forEach(b => b.classList.toggle('now', +b.dataset.i === i));
   const scroll = (i, smooth) => $('map').scrollTo({ top: nodes[i].y - $('map').clientHeight * .5, behavior: smooth ? 'smooth' : 'auto' });
+  function go(i, dur) { chosen = i; mark(i); onPick(i); if (calm.matches) { me = i; walk = null; } else if (abs(i - me) > .01) walk = { from: me, to: i, t: 0, dur: dur || min(1.3, .55 + abs(i - me) * .08) }; }
+
+  function landmark(q, a, [x, y, k], n, t, eye) {
+    const p = (clock - (wild[a.r] ?? -9)) / .9, mad = p < 1 ? p : 0, look = [eye.x - x, eye.y - y + 68], d = Math.hypot(...look) || 1; look[0] /= d; look[1] /= d;
+    q.save(); q.translate(x, y - sin(mad * PI) * 70); q.scale(k, k); q.translate(0, -45); q.rotate(ease(mad) * PI * 2); q.translate(0, 45);
+    markPaths[a.r].forEach(([key, path], i) => {
+      const m = ACTS[a.r](t + n * 1.3, i, look) || {}; q.save(); q.translate((m.x || 0) + (m.px || 0), (m.y || 0) + (m.py || 0)); q.rotate(m.r || 0); q.scale(m.sx ?? 1, m.sy ?? 1); q.translate(-(m.px || 0), -(m.py || 0));
+      q.globalAlpha = m.a ?? 1; q.fillStyle = tint(key, a.c); q.fill(path); q.restore();
+    }); q.restore();
+  }
+  function scenery(t) {
+    const view = $('map').clientHeight, y0 = $('map').scrollTop, tall = Math.ceil(view * (1 + 2 * SPARE)), k = min(dpr, Math.sqrt(4e6 / (W * tall))), w = Math.round(W * k), h = Math.round(tall * k);
+    if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; sky.style.height = tall + 'px'; skyTop = -1e9; }
+    if (y0 < skyTop + view * .08 || y0 + view > skyTop + tall - view * .08) { skyTop = Math.round(max(0, min(H - tall, y0 - view * SPARE))); sky.style.top = skyTop + 'px'; } // it only moves when the painted part runs out, so scrolling stays smooth
+    const q = sky.getContext('2d'), eye = spot(me); q.setTransform(k, 0, 0, k, 0, -skyTop * k);
+    for (let r = rooms.length - 1; r >= 0; r--) { // top of the road first: each room overlaps the one above it
+      const a = rooms[r], { c, top, bottom, h } = a; if (top - 80 > skyTop + tall || bottom + 20 < skyTop) continue;
+      const wave = (y, amp, len, p, v) => { q.beginPath(); q.moveTo(0, bottom + 2); for (let x = 0; x <= W + 20; x += 20) q.lineTo(x, y + sin(x / len + p + t * v) * amp + sin(x / len * 2.3 - t * v * 1.6) * amp * .25); q.lineTo(W + 20, bottom + 2); q.fill(); };
+      q.fillStyle = c[0]; wave(top - 26, 14, 95, r * 2, .5);
+      q.fillStyle = '#ffffff38'; for (let i = 0; i < 2; i++) { const x = (rnd(r, i) * W + t * (9 + i * 7)) % (W + 160) - 100, y = top + h * (.12 + i * .17); q.beginPath(); q.roundRect(x, y, 96, 20, 10); q.roundRect(x + 20, y - 13, 46, 26, 13); q.fill(); }
+      q.fillStyle = c[1]; wave(top - 60 + h * .52, 20, 130, r + 1, -.35);
+      const up = calm.matches ? 0 : max(0, sin(((t + r * 2.7) % 9) / 2.4 * PI)) * +((t + r * 2.7) % 9 < 2.4); // he pops up behind the hills
+      if (up) { const s = W < 600 ? 19 : 27; q.save(); q.translate(a.peek, bottom - 52 + s * 2 - up * s * 3.3); q.scale(s, s); devil(q, c, { mood: 'laugh', face: [1, 3, 5, 6][(r + floor((t + r * 2.7) / 9)) % 4], t }); q.restore(); }
+      q.fillStyle = mix(c[1], c[2], .16); wave(bottom - 68, 11, 80, r * 3, .6);
+      a.marks.forEach((m, n) => landmark(q, a, m, n, t, eye));
+      const [shape, n, vx, vy, size, hue] = AIR[r], many = Math.round(n * min(2, max(1, W / 700))), span = h - 50;
+      if (!calm.matches) for (let i = 0; i < many; i++) { // no memory needed: where each one is follows from the time
+        const f = (rnd(i, r) + t * vy / span * (.7 + rnd(i, 3) * .6)) % 1, v = f < 0 ? f + 1 : f, x = ((rnd(i, r + 40) * (W + 80) + t * vx * (.7 + rnd(i, 4) * .6) * (shape === '«' && i % 2 ? -1 : 1)) % (W + 80) + W + 80) % (W + 80) - 40;
+        q.save(); q.translate(x + sin(t * 1.2 + i) * 9, top - 10 + v * span); q.globalAlpha = (vy ? min(1, sin(v * PI) * 2.5) : 1) * .75; bit(q, shape, i, t, size, tint(hue, c)); q.restore();
+      }
+    }
+    q.lineCap = 'round'; q.lineJoin = 'round'; q.strokeStyle = '#00000030'; q.lineWidth = 22; q.stroke(line); q.strokeStyle = '#fff'; q.lineWidth = 12; q.stroke(line);
+    q.strokeStyle = '#00000026'; q.lineWidth = 4; q.setLineDash([1, 17]); q.lineDashOffset = -t * 26; q.stroke(line); q.setLineDash([]); // the road runs too
+    for (const p of puffs) { q.globalAlpha = p.life * 1.6; q.fillStyle = '#fff'; q.beginPath(); q.arc(p.x, p.y - (.5 - p.life) * 18, 3 + (.5 - p.life) * 16, 0, 7); q.fill(); } q.globalAlpha = 1;
+  }
+  // The two on the road are drawn with the same shapes as in the game, on small canvases that sit above the buttons.
+  function actor(id, x, y, size, draw) {
+    const e = $(id), q = e.getContext('2d'), keep = g; e.style.transform = `translate(${x - 60}px, ${y - 100}px)`;
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 240, 240); q.setTransform(size * 2, 0, 0, size * 2, 120, 200); g = q; draw(q); g = keep;
+  }
+  function draw(dt) {
+    const t = calm.matches ? 1 : clock, last = nodes.length - 1; puffs = puffs.filter(p => (p.life -= dt) > 0);
+    if (wait > 0 && (wait -= dt) <= 0) { scroll(chosen, true); walk = { from: me, to: chosen, t: 0, dur: 1.05, lure: true }; }
+    if (walk) {
+      walk.t += dt; const a = min(1, walk.t / walk.dur), x = spot(me).x; me = walk.from + (walk.to - walk.from) * ease(a); const p = spot(me); if (abs(p.x - x) > .2) face = p.x > x ? 1 : -1;
+      legs += dt * 5; if (rnd(floor(clock * 60), 1) < .4) puffs.push({ x: p.x, y: p.y + 4, life: .5 }); if (a === 1) walk = null;
+    }
+    const n = nodes[chosen], rest = n.l ? 16 : 46; lift += ((walk ? 10 : rest) - lift) * min(1, dt * 14);
+    // the door waits for him at the next stop, and leaves as soon as he gets close
+    const goal = min(last, wait > 0 || (walk && walk.lure && me < chosen - .5) ? chosen : chosen + 1.5), gap = goal - runner;
+    if (calm.matches) runner = goal; else if (abs(gap) > .02) { if (!dash && abs(gap) > .4) Sound.play('flee'); dash = 1; runner += Math.sign(gap) * min(abs(gap), dt * max(2.4, abs(gap) * 2.5)); } else dash = 0;
+    scenery(t);
+    const p = spot(me), into = auto && auto.b.id === 'go' ? max(0, (auto.t / auto.of - .86) / .14) : 0, jump = walk ? abs(sin(legs * 3)) * 9 : calm.matches ? 0 : hop(clock, 2.6) * 12; // and in he goes
+    actor('me', p.x, p.y - lift - jump - sin(into * PI) * 34 + into * (n.l ? 16 : 60), 54 * (1 - into * .9), () => guy(-.3, -.8, LOOKS[p.r][2], '#fff', { face, walk: legs * 1.6, moving: !!walk, squish: walk ? sin(legs * 6) * .12 : sin(t * 3) * .04, scarf: LOOKS[p.r][3] }));
+    const d = spot(runner), near = abs(runner - me) < .5 ? 52 : 0;
+    actor('runner', d.x + (d.x > W / 2 ? -near : near), d.y + 6, 30, () => door({ x: -.5, y: -1, hop: calm.matches ? 0 : dash ? .12 + abs(sin(clock * 16)) * .22 : hop(clock + 1, 1.9) * .3 }, LOOKS[d.r]));
+  }
   return {
     // from: where the little guy walks in from, when he has just finished a room
     show(save, stages, i, from, cb) {
-      onPick = cb; chosen = i; build(save, stages); pick(from ?? i); scroll(from ?? i);
-      if (from !== undefined && from !== null) setTimeout(() => { if ($('world').hidden || chosen !== i) return; pick(i); scroll(i, !calm.matches); $('me').classList.add('hop'); }, 450);
-      cb(i);
+      onPick = cb; chosen = i; build(save); mark(i); me = from ?? i; walk = null; dash = 0; wait = 0; lift = nodes[floor(me)].l ? 16 : 46; runner = min(nodes.length - 1, from === null ? i + 1.5 : i); scroll(me);
+      if (from !== null) { if (calm.matches) { me = i; scroll(i); } else wait = .45; }
+      cb(i); draw(0);
     },
-    get chosen() { return chosen; }
+    draw, get chosen() { return chosen; }
   };
 })();

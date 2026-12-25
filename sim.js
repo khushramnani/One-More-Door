@@ -141,8 +141,10 @@ const Sim = (() => {
         else if (o.on || o.btn || o.key) s.ev.push({ k: 'trap', o });
       }
       if (o.drop && !o.n && all.some(b => b.ground && b.ride === i)) { o.n = 1; o.x0 = o.x; o.y0 = o.y; o.d = [0, 13]; o.dur = .8; o.wait = .1; o.ease = 'in'; o.trig = s.t; s.ev.push({ k: 'trap', o }); }
+      if (o.regrow && o.trig >= 0 && s.t - o.trig > o.regrow && !all.some(b => over(b, o.x0 - .2, o.y0 - .2, o.w + .4, o.h + .4))) { o.trig = -1; o.x = o.x0; o.y = o.y0; s.ev.push({ k: 'regrow', o }); continue; } // a step you need again comes back once you are out of its way
       if (!o.d) continue;
-      const a = prog(o, s.t), ny = o.y0 + o.d[1] * a; let nx = o.x0 + o.d[0] * a;
+      if (o.hush && o.n !== s.jumps) { o.n = s.jumps; o.from = o.a || 0; o.trig = s.t; if (s.jumps && o.k === 'block') s.ev.push({ k: 'hush' }); } // comes one d closer with every jump
+      const a = o.hush ? o.a = o.from + (s.jumps - o.from) * Math.min(1, (s.t - o.trig) / o.dur) : prog(o, s.t), ny = o.y0 + o.d[1] * a; let nx = o.x0 + o.d[0] * a;
       if (o.round) nx = (nx + 2.5) % 22.5 - 2.5; // goes off the right edge and comes back on the left
       const dx = nx - o.x, dy = ny - o.y;
       if (!dx && !dy) continue;

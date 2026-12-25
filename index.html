@@ -13,15 +13,18 @@
     font: 700 17px/1.35 Nunito, "Trebuchet MS", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
   [hidden] { display: none !important; }
-  h1, h2, #level { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; margin: 0; }
+  h1, h2, #level, #deaths b { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; margin: 0; }
   button { font: 800 17px/1.2 Nunito, "Trebuchet MS", sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; background: #fff; color: var(--g); cursor: pointer; }
   button.main { background: var(--a); color: #1c0716; font: 400 24px/1 "Lilita One", "Arial Black", sans-serif; min-height: 60px; }
+  #onward, #go { background-image: linear-gradient(#ffffff80, #ffffff80); background-repeat: no-repeat; background-size: calc(var(--p, 0) * 100%) 100%; }
   button.quiet { background: #ffffff24; color: #fff; }
   button:active { transform: scale(.96); } button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   #hud { position: fixed; top: var(--top); left: var(--side); right: var(--side); display: flex; align-items: center; gap: 14px; pointer-events: none; }
-  #level { font-size: 21px; flex: 1; } #deaths { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .slim#hud { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: start; } .slim #pause { grid-area: 1 / 2 / 3 / 3; } .slim #level, .slim #deaths { justify-self: start; background: var(--g); border-radius: 8px; padding: 3px 6px; margin-left: -6px; } .slim #level { width: min-content; min-width: 78px; } .slim #deaths { font-size: 15px; }
-  #pause { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
+  #level { font-size: 21px; flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; } #deaths { font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 12px; } #deaths b { font-size: 21px; }
+  .pips { display: inline-flex; gap: 5px; } .pips i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; opacity: .55; } .pips .past { background: #fff; } .pips .now { background: var(--a); border-color: var(--a); opacity: 1; }
+  .slim#hud { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: start; } .slim #pause { grid-area: 1 / 2 / 3 / 3; } .slim #retry { grid-area: 3 / 2; } .slim #level, .slim #deaths { justify-self: start; background: var(--g); border-radius: 8px; padding: 3px 6px; margin-left: -6px; } .slim #level { flex-direction: column; align-items: start; gap: 6px; } .slim #deaths { font-size: 15px; flex-direction: column; gap: 2px; }
+  @media (max-width: 600px) { #hud:not(.slim) { gap: 10px; } #hud:not(.slim) #level { flex-direction: column; align-items: start; gap: 5px; } #hud:not(.slim) #deaths { flex-direction: column; gap: 0; text-align: right; line-height: 1.15; font-size: 15px; } #hud:not(.slim) #deaths b { font-size: 18px; } }
+  #pause, #retry { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
   #say { position: fixed; pointer-events: none; display: flex; align-items: center; text-wrap: balance; line-height: 1.2; }
   #say:empty { display: none; }
   #say.beside { justify-content: flex-end; font-size: clamp(14px, 3.1vmin, 30px); } #say.above { justify-content: center; text-align: center; font-size: clamp(16px, 4.6vw, 24px); }
@@ -38,25 +41,28 @@
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pair button { padding: 10px 6px; }
   canvas.imp { position: static; display: block; width: 190px; height: 150px; margin: 0 auto -6px; }
   #world { position: fixed; inset: 0; } #map { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: #ff5d6c; } #land { position: relative; padding: 0; }
-  .ground { position: absolute; left: 0; width: 100%; display: block; } .road { position: absolute; left: 0; top: 0; width: 100%; z-index: 30; pointer-events: none; fill: none; stroke-linecap: round; }
+  #scene { position: absolute; left: 0; width: 100%; display: block; }
   #land h3 { position: absolute; z-index: 31; margin: 0; max-width: 36%; font: 400 clamp(20px, 5vw, 32px)/1 "Lilita One", "Arial Black", sans-serif; text-wrap: balance; }
   .node { position: absolute; z-index: 32; transform: translate(-50%, -50%); padding: 0; background: var(--k); color: var(--c); border: 6px solid var(--c); font: 400 28px/1 "Lilita One", "Arial Black", sans-serif; }
-  .gate { width: 66px; height: 84px; border-radius: 33px 33px 8px 8px; } .stone { width: 72px; min-height: 44px; border-width: 4px; border-radius: 22px; font-size: 17px; }
+  .gate { width: 66px; height: 84px; border-radius: 33px 33px 8px 8px; } .stone { width: 28px; height: 28px; min-height: 0; border-width: 5px; border-radius: 50%; } .stone::after { content: ''; position: absolute; inset: -13px; border-radius: 50%; }
   .node:disabled { cursor: default; color: #ffffff90; } .node:active { transform: translate(-50%, -50%) scale(.94); } .node.now { box-shadow: 0 0 0 6px #fff; }
   .stars { padding: 1px 7px 5px; border-radius: 14px; position: absolute; z-index: 33; transform: translateX(-50%); display: flex; pointer-events: none; } .stars svg { width: 20px; fill: #ffffff40; } .stars .on { fill: #fff; } .stars svg:nth-child(2) { margin-top: 4px; }
-  #me { position: absolute; z-index: 40; width: 58px; height: 46px; transform: translate(-50%, -100%); pointer-events: none; transition: left .7s ease-in-out, top .7s ease-in-out; } #me svg { display: block; width: 100%; overflow: visible; }
-  #me.hop svg { animation: hop .35s ease-out 2; } @keyframes hop { 50% { transform: translateY(-26px); } }
+  .actor { position: absolute; left: 0; top: 0; z-index: 40; width: 120px; height: 120px; pointer-events: none; will-change: transform; } #runner { z-index: 39; }
+  .node.now::before { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 5px solid #fff; animation: ping 1.4s ease-out infinite; pointer-events: none; } @keyframes ping { from { opacity: .9; } to { transform: scale(1.55); opacity: 0; } }
+  .gate:not(.now) { animation: sway 3s ease-in-out infinite; } @keyframes sway { 50% { rotate: 3deg; translate: 0 -4px; } }
   #back { position: absolute; z-index: 5; top: var(--top); left: var(--side); background: var(--g); color: #fff; }
   #panel { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 720px); display: flex; align-items: center; gap: 12px; padding: 12px var(--side) calc(var(--low) - 2px); background: var(--g); border-radius: 24px 24px 0 0; }
   #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 14px; opacity: .85; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
   @media (max-width: 480px) { #panel { flex-wrap: wrap; } #go { width: 100%; } #panel .imp { width: 96px; height: 84px; } }
-  @media (prefers-reduced-motion: reduce) { #me { transition: none; } #me.hop svg { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .node.now::before, .gate:not(.now) { animation: none; } }
+  #won > div { width: min(100%, 420px); } #dance { width: min(100%, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #share:disabled { opacity: .6; cursor: default; }
+  @media (max-height: 560px) and (orientation: landscape) { #won > div { width: min(100%, 700px); grid-template-columns: auto 1fr; align-items: center; gap: 24px; } #dance { width: min(44vw, 82vh); } }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Game"></canvas>
-<div id="hud"><div id="level"></div><div id="deaths"></div><button id="pause" class="quiet" aria-label="Pause"><svg width="18" height="18" fill="#fff"><rect x="2" width="5" height="18" rx="2"/><rect x="11" width="5" height="18" rx="2"/></svg></button></div>
+<div id="hud"><div id="level"></div><div id="deaths"></div><button id="retry" class="quiet" aria-label="Start this door again"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 13a7.500 7.500 0 1 1-2.200-6.300L20 9.300M20 3.500v5.800h-5.800"/></svg></button><button id="pause" class="quiet" aria-label="Pause"><svg width="18" height="18" fill="#fff"><rect x="2" width="5" height="18" rx="2"/><rect x="11" width="5" height="18" rx="2"/></svg></button></div>
 <div id="say" aria-live="polite"></div>
 <div id="pad" hidden><i><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></i></div>
 <div id="jump" hidden><svg viewBox="0 0 24 24"><path d="M3 17h18L12 4z"/></svg></div>
@@ -80,6 +86,12 @@
   <div class="pair"><button id="music" class="quiet"></button><button id="sound" class="quiet"></button></div>
   <button id="toMap" class="quiet">Map</button>
   <button id="quit" class="quiet">Back to the title</button>
+</div></div>
+<div id="won" class="sheet" hidden><div>
+  <canvas id="dance" width="720" height="720" role="img" aria-label="Your little guy dancing"></canvas>
+  <section><p id="wonSay"></p>
+  <button id="onward" class="main"></button>
+  <button id="share"></button></section>
 </div></div>
 <div id="end" class="sheet" hidden><div>
   <canvas class="imp" data-mood="laugh"></canvas><p id="endTop"></p><h2 id="endName"></h2><p id="endWhy"></p><dl id="endList"></dl>

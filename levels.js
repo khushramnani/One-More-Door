@@ -1,4 +1,4 @@
-// Twenty-eight rooms: every fifth one is a breather that only uses old tricks, and three doors let the player get even. Each is beaten several times: the door throws you back in and the level cheats differently.
+// Twenty-eight rooms: every fifth one is a breather that mostly mixes old tricks, and three doors let the player get even. Each is beaten several times: the door throws you back in and the level cheats differently.
 // Map: # wall, P start, D door. Floor top is y = 9, ceiling bottom is y = 1.
 // Trap fields: on = [x0, x1, (y0, y1)] wakes it when the player is there; air = only mid-jump; st = only after the
 // door has run away that many times; d = how far it moves; wait/dur/back in seconds; cycle = moves for ever.
@@ -9,6 +9,7 @@
 // for the whole door; stare = his eyes, a list of [0 shut, 1 opening, 2 open] and seconds; hurry = standing still is punished, so nobody gets stuck;
 // Q on the map = the twin; twinDoor = the twin has to walk in. tip = the answer, said out loud after 5 deaths in the first rooms and 8 later on. Every door needs one.
 // anvil = touch it (or press the button) and it lands on the devil, who is sitting on the key: it opens a locked door.
+// regrow = seconds after which a fallen step is back, for steps you cannot do without. hush = moves by d with every jump the player makes.
 // sound = the room's own band: heart (only a heartbeat), box (slow music box), climb (pitch goes up with you).
 // Columns 16 to 18 of the floor stay solid: the devil sits there. tale = what he says about the room on the map.
 const ROOMS = (() => { // wrapped, so the short helper names stay in this file
@@ -21,7 +22,8 @@ const mod = (on, set, more) => ({ k: 'mod', on, set, ...more });
 const mouth = (on, more) => ({ k: 'haz', skin: 'mouth', x: -2.5, y: 1, w: 2.5, h: 8, on, d: [23, 0], dur: 5, ease: 'lin', ...more });
 const fake = (x, y, eat) => ({ k: 'fake', x, y, eat });
 
-const button = x => ({ k: 'button', x, y: 8 });
+const button = (x, more) => ({ k: 'button', x, y: 8, ...more });
+const hush = (step, more) => ({ k: 'block', x: 1, y: -6, w: 18, h: 8, hush: true, d: [0, step], dur: .2, ...more });
 const anvil = (x, y, more) => ({ k: 'anvil', x, y, w: 1, d: [0, 8.1 - y], dur: .45, ease: 'in', ...more });
 const key = (x, y, more) => ({ k: 'key', x, y, ...more });
 const paint = (x, y, w, h) => ({ k: 'paint', x, y, w, h });
@@ -29,6 +31,7 @@ const bottle = (x, size) => ({ k: 'bottle', x, y: 8, size });
 
 const E = '#..................#', F = '####################', R = '....................';
 const TOWER = [F, E, '#................D.#', '#...............####', E, '#............###...#', E, '#........###.......#', E, '#...####...........#', E, '#........###.......#', E, '#............#######', E, '#........###.......#', E, '#....###...........#', '#.P................#', F, F];
+const TWOTOPS = TOWER.map((row, y) => y === 5 ? '#...####.....###...#' : row);
 const HALVES = [F, E, E, E, '#................Q.#', F, E, E, '#.P..............D.#', F, F];
 const LOBBY = [F, E, E, E, E, E, E, E, '#..P.............D.#', '#########..#########', '#########..#########'];
 
@@ -76,8 +79,8 @@ return [
   {
     name: 'Tea break', tale: 'I am having my tea. Go on through. I am not even looking.', map: LOBBY,
     loops: [
-      { say: 'Nothing new in here. I am on my break.', dead: ['You knew that one.', 'I was not even trying.'], tip: 'The floor after the hole falls, like in the first room. Keep running and jump again.',
-        objs: [teeth(6, 1), fall(12, 2, [11.2, 14.5])] },
+      { say: 'I am on my break. I left a door out for you. Two, even.', dead: ['It was a drawing of a door. On a drawing of a floor.', 'I was not even trying.'], tip: 'The first door is paint and the floor under it falls. Jump right over it.',
+        objs: [teeth(6, 1), fake(13, 8, false), fall(12, 3, [12.1, 15.4])] },
       { say: 'Still on my break. The door is not.', dead: ['Beaten by a door on its own.', 'I spilled my tea laughing.'], tip: 'The door runs back to the start. Turn round and follow it.',
         flee: [{ on: [14.6, 19], to: [1, 8] }], objs: [teeth(5, 1), teeth(13, 1)] }]
   },
@@ -124,8 +127,8 @@ return [
   {
     name: 'Lost property', tale: 'Bits left over from other rooms. And something heavy I should put away.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '#######......#######', '#######......#######'],
     loops: [
-      { say: 'You know all of this already. I ran out of ideas.', dead: ['You two have met.', 'Same arrow. Same you.'], tip: 'Step on the arrow, jump over the teeth on the ceiling, and the other arrow brings you down.',
-        objs: [{ k: 'pad', x: 5, y: 8, g: -1 }, upper(9, 1), { k: 'pad', x: 14, y: 1, g: 1 }] },
+      { say: 'If you are upside down, then so are left and right. Fair is fair.', dead: ['You know the arrow. You know the swap. And yet.', 'Your ceiling left. Not your floor left.'], tip: 'On the ceiling left and right are swapped. Hold left to go right, and jump both sets of teeth.',
+        objs: [{ k: 'pad', x: 5, y: 8, g: -1 }, mod([4, 13.4, 1, 4.5], { flip: true }), upper(8, 1), upper(11, 1, { y: .35, on: [9.4, 12], d: [0, .65], dur: .09 }), { k: 'pad', x: 14, y: 1, g: 1 }, mod([13.4, 19, 5, 9], { flip: false })] },
       { say: 'Locked. I am sitting on the key. What will you do, drop something on me?', dead: ['Even my furniture is on my side.', 'Safe down here. Very safe.'], tip: 'Climb the step on the right and jump into the anvil. It lands on my head.', lock: true, map: [F, E, E, E, E, E, E, '#............###...#', '#..D..P............#', F, F],
         objs: [teeth(9, 1), anvil(16.55, 4, { on: [16, 18.8, 2, 5.6] })] }]
   },
@@ -143,9 +146,9 @@ return [
     name: 'Personal space', tale: 'It is cosy in here. It is getting cosier.', map: [F, E, E, E, E, E, E, '#.......##.........#', '#.P.....##.......D.#', F, F],
     loops: [
       { say: 'Take your time.', dead: ['I said take your time. I lied.', 'Compact.'], tip: 'The ceiling is coming down. Get over the wall fast, then jump the teeth that come up near the door.',
-        objs: [block(1, -7, 18, 8, { on: [3.4, 19], d: [0, 5.6], dur: 2.3, ease: 'lin' }), teeth(13, 2, [11.4, 15.6])] },
+        objs: [block(1, -7, 18, 8, { on: [3.4, 19], d: [0, 8], dur: 3.3, ease: 'lin' }), teeth(13, 2, [11.4, 15.6])] },
       { say: 'The door is right there. So is the wall.', dead: ['Pushed. Politely.', 'The wall says you were in its way.'], tip: 'The door runs back to the start. Turn round at once and jump early: the floor just before it falls.', door: [8, 6],
-        flee: [{ on: [6.4, 10.5, 1, 7.2], to: [1, 8] }], objs: [block(19, 1, 16, 8, { on: [3.2, 19], d: [-15.5, 0], dur: 3.6, ease: 'lin' }), fall(4, 2, [3.4, 6], { st: 1, dur: .6 })] },
+        flee: [{ on: [6.4, 10.5, 1, 7.2], to: [1, 8] }], objs: [block(19, 1, 16, 8, { on: [3.2, 19], d: [-17.8, 0], dur: 4.1, ease: 'lin' }), fall(4, 2, [3.4, 6], { st: 1, dur: .6 })] },
       { say: 'Breathe in. Breathe out.', dead: ['I was breathing in.', 'Two of you do not fit.'], tip: 'The ceiling breathes. Cross the wall as it goes up.', ghost: true,
         objs: [block(1, -7, 18, 8, { cycle: 2.4, d: [0, 5.7] }), teeth(13, 1)] }]
   },
@@ -162,20 +165,20 @@ return [
   {
     name: 'Long way up', sound: 'climb', tale: 'It went upstairs. I added some stairs.', map: TOWER,
     loops: [
-      { say: 'It is only stairs. What could stairs do?', dead: ['That step had somewhere to be.', 'Mind the gap. The new one.'], tip: 'The right-hand step pulls back once, then returns. Jump at it, land back, wait.',
-        objs: [block(13, 13, 6, 1, { on: [9, 13, 10, 15], air: true, d: [4, 0], dur: .14, back: .5 }), teeth(10, 1, [8.2, 12, 4, 7], { y: 7.1 }), fall(4, 4, [3.6, 7.4, 7, 9], { y: 9, h: 1, wait: .35 })] },
-      { say: 'The step stays put this time. Something else is coming up.', dead: ['I was hungry, so I got up.', 'You stopped to look. They all stop to look.'], tip: 'My mouth climbs from the bottom. Keep moving, and do not stand on the middle step.',
-        objs: [{ k: 'haz', skin: 'mouth', up: true, x: 1, y: 21.5, w: 18, h: 20, on: [3.2, 19], d: [0, -19], dur: 11, ease: 'lin' }, fall(9, 3, [8.8, 12.2, 9, 11], { y: 11, h: 1, wait: .2 })] },
-      { say: 'Now go back down. You left the door at the bottom.', dead: ['Falling is easy. Landing is the hobby.', 'Two of you. One of the stairs.'], tip: 'Steer as you fall. Left of the teeth on the way down, then right to the door.', ghost: true, start: [17, 2], door: [17, 18],
-        objs: [teeth(9, 2, null, { y: 6.45 }), fall(13, 3, [12.8, 16.4, 3, 5], { y: 5, h: 1, wait: .25 }), teeth(9, 1, null, { y: 14.45 }), teeth(13, 1, [10.6, 15.5, 16, 19], { y: 19.1 })] }]
+      { say: 'It is only stairs. What could stairs do?', dead: ['That step had somewhere to be.', 'All that way up. For that.'], tip: 'Fallen steps come back. At the top the door jumps down to the middle, so drop after it.',
+        flee: [{ on: [14, 19, 0, 5], to: [10, 10] }], objs: [block(13, 13, 6, 1, { on: [9, 13, 10, 15], air: true, d: [4, 0], dur: .14, back: .5 }), teeth(10, 1, [8.2, 12, 4, 7], { y: 7.1 }), fall(4, 4, [3.6, 7.4, 7, 9], { y: 9, h: 1, wait: .35, regrow: 2.2 })] },
+      { say: 'Two doors up there now. And something hungry down here.', dead: ['I was hungry, so I got up.', 'One of them is a door. You found the other one.'], tip: 'My mouth climbs from the bottom, so keep moving. The door on the right bites. Go left at the top.', map: TWOTOPS, door: [5, 4],
+        objs: [fake(17, 2, true), { k: 'haz', skin: 'mouth', up: true, x: 1, y: 21.5, w: 18, h: 20, on: [3.2, 19], d: [0, -19], dur: 11, ease: 'lin' }, fall(9, 3, [8.8, 12.2, 9, 11], { y: 11, h: 1, wait: .2 })] },
+      { say: 'Now go back down. You left the door at the bottom.', dead: ['Falling is easy. Landing is the hobby.', 'Two of you. One of the stairs.'], tip: 'Steer as you fall, left of the teeth. The door runs to the left wall, so turn round and jump twice.', ghost: true, start: [17, 2], door: [17, 18],
+        flee: [{ on: [14.4, 19, 16, 19], to: [2, 18] }], objs: [teeth(10, 1, [8.6, 12.4, 16, 19], { y: 19.1, st: 1 }), teeth(9, 2, null, { y: 6.45 }), fall(13, 3, [12.8, 16.4, 3, 5], { y: 5, h: 1, wait: .25 }), teeth(9, 1, null, { y: 14.45 }), teeth(13, 1, [10.6, 15.5, 16, 19], { y: 19.1 })] }]
   },
   {
-    name: 'Nap time', tale: 'Shh. I am having a lie down. Do not break anything.', map: LOBBY,
+    name: 'Nap time', tale: 'Shh. I am having a lie down. Every jump you make shakes the ceiling.', map: LOBBY,
     loops: [
-      { say: 'Mind the ceiling. It is an old trick, and a slow one.', dead: ['You woke me up for that?', 'Flat again. Like old times.'], tip: 'Go under the block as it rises. Then jump the hole and the teeth.',
-        objs: [slam(5, 2, null, { cycle: 2.2 }), teeth(13, 1)] },
-      { say: 'The ceiling is coming down again. Slowly. It is tired too.', dead: ['Overtaken by a sleepy ceiling.', 'You had all day.'], tip: 'There is plenty of time. Jump the teeth and keep walking.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
-        objs: [block(1, -7, 18, 8, { on: [3.4, 19], d: [0, 5.6], dur: 4.5, ease: 'lin' }), teeth(7, 1), teeth(12, 1)] }]
+      { say: 'Quiet, please. The ceiling comes down a bit every time you jump.', dead: ['You woke me up for that?', 'So many jumps. So little ceiling.'], tip: 'Every jump lowers the ceiling. You only need four: teeth, hole, teeth, teeth.',
+        objs: [hush(1.25), teeth(6, 1), teeth(12, 1), teeth(15, 1, [13.3, 16.4])] },
+      { say: 'You are still here. So I gave the ceiling some teeth.', dead: ['It bites in its sleep.', 'The door sleepwalks. Did I not say?'], tip: 'The door runs back to the start. Save your jumps, and tap them when the ceiling is low.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+        flee: [{ on: [14.6, 19], to: [1, 8] }], objs: [hush(.95), { k: 'spikes', x: 1, y: 2, w: 18, h: .55, dir: 'd', hush: true, d: [0, .95], dur: .2 }, teeth(6, 1), teeth(11, 1)] }]
   },
   {
     name: 'Staring contest', tale: 'I am watching this one. Closely.', map: LOBBY,
@@ -238,20 +241,20 @@ return [
   {
     name: 'Bouncy castle', tale: 'No shoes on the castle. No feet either.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
     loops: [
-      { say: 'Hold jump to bounce high. Let go to bounce low.', dead: ['Boing. Crunch.', 'Too much boing.'], tip: 'High over the floor teeth, then let go of jump under the low ceiling.', map: [F, ...Array(4).fill('#.........####.....#'), E, E, E, '#.P..............D.#', F, F],
-        objs: [mod([0, 19], { bounce: true }), teeth(6, 1), upper(10, 4, { y: 5 }), teeth(15, 1)] },
-      { say: 'One bit is extra bouncy. One bit is just floor.', dead: ['Straight up. As promised by nobody.', 'Flat. Like you.'], tip: 'Jump over the red spring. On the pale patch nothing bounces, so press jump yourself.',
-        objs: [mod([0, 19], { bounce: true }), { k: 'spring', x: 6, y: 8 }, upper(4, 6), { k: 'flat', x: 10, w: 2, y: 9 }, teeth(12, 2)] },
-      { say: 'The springs like you. They follow.', dead: ['It only wanted a hug.', 'You bounced off yourself.'], tip: 'The springs slide to where you are about to land. Bounce low, then go high over them.', ghost: true,
-        objs: [mod([0, 19], { bounce: true }), { k: 'spring', x: 6, y: 8, w: 1, on: [3.8, 7], air: true, d: [2, 0], dur: .25 }, { k: 'spring', x: 10, y: 8 }, { k: 'spring', x: 12, y: 8, w: 1, on: [10.4, 13], air: true, d: [2, 0], dur: .25 }, upper(5, 11), teeth(14, 1, [12.2, 16.6])] }]
+      { say: 'Hold jump to bounce high. Let go to bounce low.', dead: ['Boing. Crunch.', 'Too much boing.'], tip: 'High over the teeth, low under the ceiling, then hold jump at once: the floor after it falls.', map: [F, ...Array(4).fill('#.........####.....#'), E, E, E, '#.P..............D.#', F, F],
+        objs: [mod([0, 19], { bounce: true }), teeth(5, 2), upper(10, 4, { y: 5 }), fall(14, 2, [12.6, 16], { dur: .7 })] },
+      { say: 'One bit is extra bouncy. One bit is just floor. And the door had sugar.', dead: ['Straight up. As promised by nobody.', 'The door bounces better than you.'], tip: 'Jump over the red spring. On the pale patch press jump yourself. Then do it all again backwards.',
+        flee: [{ on: [14.8, 19], to: [1, 8] }], objs: [mod([0, 19], { bounce: true }), { k: 'spring', x: 6, y: 8 }, upper(4, 6), { k: 'flat', x: 10, w: 2, y: 9 }, teeth(12, 2)] },
+      { say: 'The springs like you. They follow.', dead: ['It only wanted a hug.', 'You bounced off yourself.'], tip: 'The springs slide to where you are about to land. Bounce low, then go high over them. Teeth at both ends.', ghost: true,
+        objs: [mod([0, 19], { bounce: true }), teeth(4, 1, [2.6, 5.6]), { k: 'spring', x: 6, y: 8, w: 1, on: [3.8, 7], air: true, d: [2, 0], dur: .25 }, { k: 'spring', x: 10, y: 8 }, { k: 'spring', x: 12, y: 8, w: 1, on: [10.4, 13], air: true, d: [2, 0], dur: .25 }, upper(5, 11), teeth(14, 1, [12.2, 16.6])] }]
   },
   {
     name: 'Do not press', tale: 'There is a button. It is not for you.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '########......######', '########......######'],
     loops: [
       { say: 'There is a big red button. Please leave it alone.', dead: ['You did as you were told. Mistake.', 'I built you a bridge. I never said how much.'], tip: 'Press the button. It builds a bridge, but the far half falls. Jump off the near half.',
         objs: [button(5), block(8, 11, 2, 1, { btn: true, d: [0, -2], dur: .5 }), block(10, 11, 4, 1, { btn: true, d: [0, -2], dur: .5, drop: true }), teeth(15, 1, [12.8, 16.4])] },
-      { say: 'You liked the button. Here it is again.', dead: ['Why would you press it?', 'It worked last time, did it?'], tip: 'Do not touch either button. Jump over them.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
-        objs: [button(5), button(9), fall(6, 9, null, { btn: true, dur: .6 })] },
+      { say: 'You liked the button. It likes you too.', dead: ['It only wanted to be pressed.', 'It worked last time, did it?'], tip: 'Touch no button. They slide to where you land, so hop once on the spot, let them move, then jump.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+        objs: [button(5, { on: [3, 8], air: true, d: [2.4, 0], dur: .22 }), button(10, { on: [8.6, 13], air: true, d: [2.2, 0], dur: .22 }), teeth(14, 1, [12.6, 15.6]), fall(4, 11, null, { btn: true, dur: .6 })] },
       { say: 'I moved the button somewhere you will find it.', dead: ['You always land there. I took notes.', 'Down comes everything.'], tip: 'The button sits where you like to land. Land somewhere else.', grudge: 'button', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
         objs: [button(8), teeth(11, 1), block(1, -7, 18, 8, { btn: true, d: [0, 7.9], dur: .4, wait: .1, ease: 'in', heavy: true })] }]
   },
@@ -268,8 +271,8 @@ return [
   {
     name: 'Day off', tale: 'Last rest before the end. I tidied up. All my heavy things are on one shelf.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
     loops: [
-      { say: 'I pumped the castle back up. Go on. Have fun. See if I care.', dead: ['It is a bouncy castle. How?', 'Fun has teeth in it.'], tip: 'Hold jump to bounce high over the teeth.',
-        objs: [mod([0, 19], { bounce: true }), teeth(6, 1), teeth(12, 1)] },
+      { say: 'I pumped the castle back up. Outdoors. In a storm.', dead: ['Bounced away. Like litter.', 'Fun has weather in it.'], tip: 'The wind blows you back and then stops. Bounce low while it blows, high when it stops.',
+        objs: [mod([0, 19], { bounce: true, wind: -5, gust: 2 }), teeth(6, 1), teeth(12, 1)] },
       { say: 'Locked. That big red button is mine. Do NOT press it.', dead: ['Good. Stay away from my button.', 'Not the button. Good.'], tip: 'Press the button. For once, it is a good idea.', lock: true, map: [F, E, E, E, E, E, E, E, '#..D..P............#', F, F],
         objs: [teeth(9, 1), button(13), anvil(15.7, 2, { btn: true, wait: .1 }), anvil(17.4, 2, { btn: true, wait: .5 }), anvil(16.55, 2, { btn: true, wait: .9 })] }]
   },
@@ -296,7 +299,8 @@ return [
   {
     name: 'Home, sort of', sound: 'box', tale: 'That is your house. That is your door. Go on, walk in.', map: LOBBY,
     loops: [
-      { say: 'Walk to the door. That is the whole game.', dead: ['There was no trap. There was no trap at all.', 'You did that entirely alone.'], tip: 'There is no trap. Jump the hole and walk in.', objs: [] },
+      { say: 'Walk to the door. That is the whole game.', dead: ['You remembered this room. So did I.', 'It was easy the first time. I was being nice.', 'Home is where the teeth are.'], tip: 'Teeth come up before the hole. Jump long, the floor behind it goes. Then keep running and jump once more.',
+        objs: [teeth(6, 1, [4, 7.4]), fall(11, 2, [8.4, 13.4]), { k: 'spikes', x: 13, y: .35, w: 1, h: .55, dir: 'd', on: [11.6, 14.6], d: [0, 8.85], dur: .5, ease: 'in' }, teeth(15, 1, [13.6, 16.5])] },
       { say: 'You looked nervous. That was lovely.', dead: ['It is only a door. Chase it.', 'I open wide.'], tip: 'Follow the door back, then forward again. Then run from my mouth.',
         flee: [{ on: [14.6, 19], to: [1, 8] }, { on: [1, 4.4], to: [17, 8] }], objs: [mouth([0, 19], { st: 2, dur: 4.4 }), teeth(12, 1, [10.4, 14], { st: 2 })] },
       { say: 'All my favourites at once.', dead: ['That one is a classic.', 'I am running out of teeth. Not really.'], tip: 'Your buttons swap before the hole. The floor after it falls and teeth wait at the end.', grudge: true,

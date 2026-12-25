@@ -45,9 +45,11 @@ const GUY = c => `<svg viewBox="-24 -36 48 38" aria-hidden="true"><path fill="${
 
 // The devil. About 4.4 wide, from -2.3 (horn tips) to 1.75 (chin). mood: idle, laugh, shock, sulk, and for the
 // staring contest: shut, peek, stare.
+// face = which laugh it is, a number into FACES: his eyes and his mouth.
 // look = [x, y] direction of his gaze; aim = angle his finger points at while laughing.
-function devil(g, c, { mood = 'idle', t = 0, look = [0, 0], aim = null, still = false }) {
-  const skin = mix(c[2], '#ffffff', .2), dark = mix(c[2], '#000000', .35), laugh = mood === 'laugh', glare = mood === 'stare', shock = mood === 'shock' || glare;
+const FACES = [['arc', 'open'], ['wink', 'tongue'], ['cross', 'open'], ['wide', 'grin'], ['weep', 'wail'], ['lids', 'grin'], ['cross', 'tongue']];
+function devil(g, c, { mood = 'idle', face = 0, t = 0, look = [0, 0], aim = null, still = false }) {
+  const skin = mix(c[2], '#ffffff', .2), dark = mix(c[2], '#000000', .35), laugh = mood === 'laugh', glare = mood === 'stare', [eyes, lips] = laugh ? FACES[face] : [], shock = mood === 'shock' || glare || eyes === 'wide' || eyes === 'wink';
   const jig = laugh && !still ? Math.sin(t * 36) : 0, el = (x, y, a, b, f) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   g.translate(0, jig * .07 - (laugh ? .05 : 0) + (still ? 0 : Math.sin(t * 2) * .03)); if (laugh) g.rotate(-.06 + jig * .012);
@@ -59,16 +61,25 @@ function devil(g, c, { mood = 'idle', t = 0, look = [0, 0], aim = null, still = 
   g.fillStyle = '#ffffff14'; g.beginPath(); g.ellipse(-.75, -.72, .7, .28, -.4, 0, 7); g.fill();
   for (const k of [-1, 1]) { // eyes
     const x = k * .78, y = -.18;
-    if (laugh) { g.strokeStyle = '#fff'; g.lineWidth = .2; g.beginPath(); g.arc(x, y + .22, .44, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); if (!still) el(x + k * .62, y + .2 + (t * 2.4 % 1) * .7, .09, .14, '#fff'); continue; }
+    if (eyes === 'arc' || eyes === 'cross' || (eyes === 'wink' && k < 0)) { g.strokeStyle = '#fff'; g.lineWidth = .2; g.beginPath(); if (eyes === 'cross') { g.moveTo(x + k * .36, y - .34); g.lineTo(x - k * .3, y + .02); g.lineTo(x + k * .36, y + .36); } else g.arc(x, y + .22, .44, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); if (!still && eyes === 'arc') el(x + k * .62, y + .2 + (t * 2.4 % 1) * .7, .09, .14, '#fff'); continue; }
     const big = shock ? 1.18 : 1, n = Math.hypot(...look) || 1;
     el(x, y, .6 * big, .56 * big, '#fff'); el(x + look[0] / n * .27, y + look[1] / n * .22, glare ? .2 : shock ? .14 : .25, glare ? .2 : shock ? .14 : .25, glare ? '#d4002a' : dark); el(x + look[0] / n * .27 + .08, y + look[1] / n * .22 - .09, .07, .07, '#fff');
+    if (eyes === 'weep') for (const n of [0, .5]) { const f = still ? n : (t * 1.7 + n) % 1; el(x + k * (.3 + f * .25), y + .35 + f * 1.3, .15, .22, '#dff6ff'); } // boo hoo
     if (!shock) { // heavy lids: smug, or drooping when he sulks
-      const blink = mood === 'shut' || (mood !== 'peek' && !still && t % 4.3 < .13), inner = mood === 'sulk' ? -.42 : mood === 'peek' ? .22 : -.1, outer = mood === 'sulk' ? .02 : mood === 'peek' ? .12 : -.46;
+      const blink = mood === 'shut' || (mood !== 'peek' && !still && t % 4.3 < .13), inner = mood === 'sulk' || eyes === 'weep' ? -.42 : mood === 'peek' ? .22 : -.1, outer = mood === 'sulk' || eyes === 'weep' ? .02 : mood === 'peek' ? .12 : -.46;
       g.save(); g.beginPath(); g.ellipse(x, y, .64, .6, 0, 0, 7); g.clip(); g.fillStyle = skin; g.beginPath(); g.moveTo(x - .75, y - .8); g.lineTo(x + .75, y - .8); if (blink) { g.lineTo(x + .75, y + .7); g.lineTo(x - .75, y + .7); } else { g.lineTo(x + .75, y + (k < 0 ? inner : outer)); g.lineTo(x - .75, y + (k < 0 ? outer : inner)); } g.fill(); g.restore();
       g.strokeStyle = dark; g.lineWidth = .15; g.beginPath(); g.moveTo(x - k * .62, y + (blink ? .1 : inner)); g.lineTo(x + k * .62, y + (blink ? .1 : outer)); g.stroke();
     }
   }
-  if (laugh) {
+  if (lips === 'tongue') { // nyah
+    g.strokeStyle = dark; g.lineWidth = .15; g.fillStyle = c[3]; g.beginPath(); g.roundRect(-.2, .92, .62, .78 + jig * .08, [.05, .05, .31, .31]); g.fill(); g.beginPath(); g.moveTo(.11, 1); g.lineTo(.11, 1.35); g.lineWidth = .06; g.stroke();
+    g.lineWidth = .16; g.beginPath(); g.moveTo(-1.05, .6); g.quadraticCurveTo(0, 1.32, 1.1, .55); g.stroke();
+  } else if (lips === 'grin') { // all of the teeth
+    const m = () => { g.beginPath(); g.moveTo(-1.3, .42); g.quadraticCurveTo(0, .84, 1.3, .42); g.bezierCurveTo(1.15, 1.72, -1.15, 1.72, -1.3, .42); g.closePath(); };
+    g.save(); g.fillStyle = '#fff'; m(); g.fill(); g.clip(); g.strokeStyle = dark; g.lineWidth = .06; g.beginPath(); for (let x = -1.05; x < 1.2; x += .35) { g.moveTo(x, .3); g.lineTo(x, 1.7); } g.moveTo(-1.3, .82); g.quadraticCurveTo(0, 1.24, 1.3, .82); g.stroke(); g.restore(); g.strokeStyle = dark; g.lineWidth = .1; m(); g.stroke();
+  } else if (lips === 'wail') { // so sorry for you
+    g.fillStyle = dark; g.beginPath(); g.moveTo(-.85, 1.35 + jig * .05); g.bezierCurveTo(-.75, .3, .75, .3, .85, 1.35 - jig * .05); g.quadraticCurveTo(0, 1.02 + jig * .06, -.85, 1.35 + jig * .05); g.fill(); el(0, .98, .32, .12, c[3]);
+  } else if (laugh) {
     g.save(); g.fillStyle = dark; g.beginPath(); g.moveTo(-1.2, .5); g.quadraticCurveTo(0, .68, 1.2, .5); g.bezierCurveTo(1.1, 1.95 + jig * .1, -1.1, 1.95 + jig * .1, -1.2, .5); g.fill(); g.clip();
     el(0, 1.62 + jig * .06, .75, .42, c[3]); g.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { const x = -1.2 + i * .343; g.beginPath(); g.moveTo(x, .44); g.lineTo(x + .172, .9); g.lineTo(x + .343, .44); g.fill(); } g.restore();
   } else if (shock) el(0, .95, .24, .32, dark);

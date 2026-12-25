@@ -1,6 +1,6 @@
 // All sound is synthesised: a sneaky toy box. Plucked strings, tiptoe bass, woodblock, slide whistle.
 const Sound = (() => {
-  let ac = null, band, fxBus, bus, wind, voice = null, musicOn = true, soundOn = true, next = 0, beat = 0, held = true, quiet = false, blow = 0, lift = 0, room = 0, kind = null;
+  let ac = null, tape = null, band, fxBus, bus, wind, voice = null, musicOn = true, soundOn = true, next = 0, beat = 0, held = true, quiet = false, blow = 0, lift = 0, room = 0, kind = null;
   const f = n => 220 * 2 ** (n / 12);
   function tone(t, a, dur, vol, type = 'sine', b = a, sing = false) { // sing: hold the note instead of plucking it
     const o = ac.createOscillator(), g = ac.createGain();
@@ -47,6 +47,7 @@ const Sound = (() => {
     land: t => noise(t, .05, .12, 500),
     bonk: t => wood(t, .2, 380),
     trap: t => { noise(t, .08, .25, 2200); wood(t, .2, 700); },
+    hush: t => { noise(t, .22, .45, 260); tone(t, 75, .2, .3, 'sine', 45); }, regrow: t => tone(t, 260, .1, .1, 'triangle', 390),
     slam: t => { noise(t, .3, .8, 320); tone(t, 90, .25, .5, 'sine', 35); },
     flee: t => { for (let i = 0; i < 5; i++) wood(t + i * .07, .16, 520 + i * 90); },
     poof: t => noise(t, .3, .35, 1500), mod: t => { tone(t, 700, .3, .12, 'triangle', 200); tone(t + .1, 200, .3, .12, 'triangle', 700); },
@@ -80,6 +81,7 @@ const Sound = (() => {
     const soft = ac.createBiquadFilter(), room = ac.createConvolver(), wet = ac.createGain(), squeeze = ac.createDynamicsCompressor(), out = ac.createGain();
     soft.frequency.value = 4800; room.buffer = hiss(.7, x => (1 - x) ** 4); wet.gain.value = .2; squeeze.threshold.value = -16; squeeze.ratio.value = 5; out.gain.value = .9;
     band.connect(soft); fxBus.connect(soft); soft.connect(squeeze); soft.connect(room).connect(wet).connect(squeeze); squeeze.connect(out).connect(ac.destination);
+    tape = ac.createMediaStreamDestination(); out.connect(tape); // the dance is filmed with its music
     const air = ac.createBufferSource(); wind = { gain: ac.createGain(), cut: ac.createBiquadFilter() }; // one long breath, turned up and down
     air.buffer = hiss(3, () => 1); air.loop = true; wind.cut.type = 'bandpass'; wind.cut.frequency.value = 300; wind.gain.gain.value = 0; air.connect(wind.cut).connect(wind.gain).connect(fxBus); air.start();
     levels();
@@ -93,6 +95,7 @@ const Sound = (() => {
       }
       if (ac.state === 'suspended') ac.resume();
     },
+    track: () => tape && tape.stream.getAudioTracks()[0].clone(),
     play(k, ...more) { if (ac && soundOn && fx[k]) { bus = fxBus; fx[k](ac.currentTime, ...more); } },
     hold(v) { held = v; live(); }, room(r, k = null) { room = r; kind = k; }, live,
     set(music, sound) { musicOn = music; soundOn = sound; levels(); }
