@@ -28,7 +28,7 @@ try {
     if (!(old.v >= 6)) Road.upgrade(ROOMS, save); }
 } catch {}
 if (!STAGES[save.stage]) save.stage = 0;
-const track = (name, data) => { try { va('event', { name, data }); } catch {} }; // counted by Vercel once its script is in index.html; without it nothing happens. Only numbers, plain words and true or false
+const track = (name, data) => { try { posthog.capture(name, data); } catch {} }; // counted by PostHog, set up in index.html; without it nothing happens. Only numbers, plain words and true or false
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
 let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = 0, scored = false, hinted = false, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, crack = 0, snapped = false, helped = false, sure = false, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, E = { a: 0, b: 20 }, rows = 10, sunk = 0, D = { x: 17, y: 11, k: .7, tall: false }, U = 1, hand = false, upright = false, quiet = 0; // E: how far the scenery goes, left and right. rows: how many tiles fit the height of the screen, sunk: how far the view is moved down at rest to have the floor in it (phones only). U: how much bigger or smaller menus and counters are drawn. hand: a phone held sideways. upright: they insist on portrait. quiet: seconds until his bubble goes. roomDeaths: in this go at the room, scored: played from its first door without skipping, so it counts for stars, hinted: they asked for the trick

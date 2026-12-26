@@ -231,10 +231,10 @@ race), a second secret ending, a new save layout and an event system.
 
 ## Coming back (built 2026-12-26)
 
-1. **Counting.** `track` in `game.js` sends a few events to Vercel Web Analytics: `start`,
+1. **Counting.** `track` in `game.js` sends a few events to PostHog: `start`,
    `room`, `skip`, `again`, `daily`, `daily_done`, `back` and `share`. It was on the cut list
-   until the goal became bringing people back. Nothing is sent until Web Analytics is on in the
-   Vercel dashboard and its script tag is in `index.html`. Custom events need a paid plan.
+   until the goal became bringing people back. Set up in `index.html`: nothing is sent
+   until the project key is filled in there, and never from any address but the real one.
 2. **A link** in every share text and on the dance card (`LINK`).
 3. **The star counter** shows the next bonus room, not the total.
 4. **Days running** at today's door (`Road.turnUp`). Turning up counts, winning does not. One
