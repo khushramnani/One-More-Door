@@ -5,14 +5,16 @@
 <title>One More Door</title>
 <meta name="claude:search" content="A troll platformer game. You run and jump to a door while the level, which has a face, cheats: floors fall, teeth pop up, doors run away, controls swap. Each door throws you back into the same level, which has learned how you play. Flat bright rooms cut into a dark living wall. Also called a rage game or trap platformer, in the spirit of Level Devil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: dark; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, env(safe-area-inset-top)); --low: max(16px, env(safe-area-inset-bottom)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  :root { color-scheme: dark; --u: 1; --cut-l: env(safe-area-inset-left, 0px); --cut-r: env(safe-area-inset-right, 0px); touch-action: pan-x pan-y; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, env(safe-area-inset-top)); --low: max(16px, env(safe-area-inset-bottom)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   * { box-sizing: border-box; min-width: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--g); color: #fff;
     font: 700 17px/1.35 Nunito, "Trebuchet MS", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
   [hidden] { display: none !important; }
+  #hud, .sheet > div, #world { zoom: var(--u); } /* --u: over 1 in huge or zoomed-out windows, under 1 in tiny or zoomed-in ones, set in layout() */
   h1, h2, #level, #deaths b { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; margin: 0; }
   button { font: 800 17px/1.2 Nunito, "Trebuchet MS", sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; background: #fff; color: var(--g); cursor: pointer; }
   button.main { background: var(--a); color: #1c0716; font: 400 24px/1 "Lilita One", "Arial Black", sans-serif; min-height: 60px; }
@@ -27,12 +29,17 @@
   #pause, #retry { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
   #say { position: fixed; pointer-events: none; display: flex; align-items: center; text-wrap: balance; line-height: 1.2; }
   #say:empty { display: none; }
-  #say.beside { justify-content: flex-end; font-size: clamp(14px, 3.1vmin, 30px); } #say.above { justify-content: center; text-align: center; font-size: clamp(16px, 4.6vw, 24px); }
+  #say.beside { justify-content: flex-end; font-size: clamp(calc(14px * var(--u)), 3.1vmin, calc(30px * var(--u))); } #say.above { justify-content: center; text-align: center; font-size: clamp(16px, 4.6vw, calc(24px * var(--u))); }
+  /* .hand: a phone held sideways. The devil sits top left with the counters under him, and talks in a bubble over the sky. */
+  #say.bubble { text-wrap: pretty; background: #fff; color: var(--g); border-radius: 14px; padding: 7px 13px; font-size: clamp(14px, 4.2vh, 17px); } #say.bubble.tail::before { content: ''; position: absolute; left: -9px; top: 13px; border: solid transparent; border-width: 6px 10px 6px 0; border-right-color: #fff; }
+  .hand #hud { display: block; left: max(10px, var(--cut-l)); right: max(10px, var(--cut-r)); top: 6px; padding-top: var(--under, 0px); } .hand #level, .hand #deaths { width: max-content; margin-left: 0; background: color-mix(in srgb, var(--g) 62%, transparent); } .hand #deaths { margin-top: 3px; } .hand #level { font-size: 18px; gap: 4px; } .hand #deaths span + span { display: none; }
+  .hand #pause, .hand #retry, .hand #offer { position: absolute; right: 0; top: 0; } .hand #pause, .hand #retry { background: color-mix(in srgb, var(--g) 50%, transparent); } .hand #retry { top: 50px; } .hand #offer { top: 100px; margin: 0; max-width: 76px; }
   @media (min-height: 700px) { #pad, #jump { height: 140px !important; } #jump { width: 136px !important; } }
   #pad, #jump { position: fixed; bottom: var(--low); height: 92px; border-radius: 24px; background: #ffffff1c; touch-action: none; display: flex; align-items: center; }
   #pad { left: var(--side); width: 184px; } #pad i { flex: 1; display: grid; place-items: center; height: 100%; border-radius: 24px; } #pad i.on, #jump.on { background: #ffffff38; }
   #jump { right: var(--side); width: 104px; justify-content: center; } #pad svg, #jump svg { width: 38px; fill: #fff; }
   @media (max-height: 480px) { #pad { width: 144px; height: 78px; } #jump { width: 84px; height: 78px; } }
+  .hand #pad, .hand #jump { height: var(--pad) !important; bottom: var(--lift); background: #ffffff10; } .hand #pad svg, .hand #jump svg { opacity: .55; filter: drop-shadow(0 0 3px #0008); } .hand #pad i.on, .hand #jump.on { background: #ffffff2c; } .hand #pad i.on svg, .hand #jump.on svg { opacity: .9; } .hand #pad::before, .hand #jump::before { content: ''; position: absolute; inset: calc(-1 * max(44px, 20vh)) -24px -24px; } /* thumbs land wide of what they aim at */
   .sheet { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; padding: calc(var(--top) + 12px) var(--side) var(--low); background: color-mix(in srgb, var(--g) 94%, transparent); }
   .sheet > div { display: grid; gap: 12px; width: min(100%, 350px); text-align: center; } .sheet p { margin: 0; } .sheet h2 { font-size: 38px; }
   #title { background: none; place-items: start center; pointer-events: none; } #title > div { width: 100%; justify-items: center; } #title button { pointer-events: auto; }
@@ -67,10 +74,23 @@
   #go:disabled { background: #ffffff24; color: #fff; cursor: default; }
   #panel { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 720px); display: flex; align-items: center; gap: 12px; padding: 12px var(--side) calc(var(--low) - 2px); background: var(--g); border-radius: 24px 24px 0 0; }
   #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 14px; opacity: .85; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
-  @media (max-width: 480px) { #panel { flex-wrap: wrap; } #go { width: 100%; } #panel .imp { width: 96px; height: 84px; } }
+  @media (max-width: 480px) and (orientation: portrait) { #panel { gap: 8px; padding-top: 8px; border-radius: 18px 18px 0 0; font-size: 15px; } #goal { font-size: 12px; margin-top: 2px !important; } #go { min-height: 46px; padding: 8px 18px; font-size: 19px; } #panel .imp { width: 72px; height: 63px; margin-top: -26px; } #dance { width: min(100%, 36vh) !important; } }
   @media (prefers-reduced-motion: reduce) { .node.now::before, .gate:not(.now), .gate.fresh, .hold .snap, .big .on, #offer { animation: none; } .hold .snap { opacity: 0; } }
   #won > div { width: min(100%, 420px); } #dance { width: min(100%, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #share:disabled { opacity: .6; cursor: default; }
   @media (max-height: 560px) and (orientation: landscape) { #won > div { width: min(100%, 700px); grid-template-columns: auto 1fr; align-items: center; gap: 24px; } #dance { width: min(44vw, 82vh); } }
+  @media (max-height: 560px) and (orientation: landscape) { /* too short for one column */
+    #menu > div { width: min(100%, 600px); grid-template-columns: auto 1fr; column-gap: 24px; align-items: center; } #menu .imp { grid-row: 1 / span 5; }
+    #end > div { width: min(100%, 640px); grid-template-columns: 1fr 1fr auto; gap: 8px; } #end > div > * { grid-column: 1 / 3; } #end #copy { grid-column: 1; } #end #home { grid-column: 2; } #end dl { grid-column: 3; grid-row: 1 / span 7; margin-left: 24px; align-self: center; } #end dl:empty { display: none; } #end .imp { width: 96px; height: 76px; } #end h2 { font-size: 32px; } #end button { min-height: 44px; padding: 10px; }
+  }
+  @media (max-height: 345px) { .sheet > div { gap: 8px; } .sheet h2 { font-size: 30px; } .sheet .main { min-height: 50px; }
+    #end .imp { display: none; } #end dl { font-size: 14px; line-height: 1.3; gap: 0 14px; } #menu .imp { grid-row: 1 / span 4; } #menu .icons { grid-column: 1; grid-row: 5; } #menu .pair { grid-column: 2; grid-row: 4 / span 2; align-self: center; } }
+  /* on a phone held sideways the map stays the biggest thing on the map, and the cards leave air around them */
+  .hand #panel { width: max-content; max-width: min(560px, 100% - 2 * var(--side)); gap: 10px; padding: 5px 12px max(5px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; font-size: 14px; } .hand #goal { font-size: 12px; margin-top: 1px !important; } .hand #go { min-height: 44px; padding: 6px 20px; font-size: 18px; } .hand #panel .imp { width: 64px; height: 56px; margin-top: -20px; }
+  .hand #corner .round { width: 44px; min-height: 44px; } .hand #shelf { display: flex; flex-direction: row-reverse; align-items: start; gap: 6px; } .hand #total { min-height: 44px; padding: 0 12px; font-size: 18px; } .hand #total svg { width: 20px; } .hand .chip { padding: 4px 12px; font-size: 13px; } .hand .chip small { font-size: 11px; }
+  .hand #won > div { width: min(100%, 62vh + 360px); gap: 20px; } .hand #dance { width: min(36vw, 62vh); border-radius: 18px; } .hand #won section { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .hand #won section > * { flex: 1 1 100%; } .hand #won section > #bet, .hand #won section > #share { flex: 1 1 40%; font-size: 14px; padding: 6px 10px; }
+  .hand #won button { min-height: 44px; } .hand #won .main { font-size: 19px; padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; }
+  #turn { animation: late .2s .35s backwards; } @keyframes late { from { opacity: 0; } } /* where the screen can be turned for them, this never gets seen */
+  #turn svg { width: 92px; margin: 0 auto; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; animation: tip 2.4s ease-in-out infinite; } @keyframes tip { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: 90deg; } } @media (prefers-reduced-motion: reduce) { #turn svg { animation: none; rotate: 90deg; } }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -110,6 +130,11 @@
   <button id="again" class="main"></button>
   <button id="copy">Share my result</button>
   <button id="home" class="quiet">Map</button>
+</div></div>
+<div id="turn" class="sheet" hidden><div>
+  <canvas class="imp"></canvas><h2>Turn your phone</h2><p>I need more room to be horrible.</p>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.800h2"/></svg>
+  <button id="upright" class="quiet">Play it like this anyway</button>
 </div></div>
 <script src="sim.js"></script>
 <script src="levels.js"></script>

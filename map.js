@@ -111,7 +111,7 @@ const WorldMap = (() => {
     for (const id of ['me', 'runner']) $(id).width = $(id).height = 240;
     box.onclick = e => {
       const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) onPeek(nodes[+b.dataset.i].r); else if (!b.disabled) go(+b.dataset.i); return; }
-      const o = box.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top; // poke the scenery
+      const o = box.getBoundingClientRect(), x = (e.clientX - o.left) / U, y = (e.clientY - o.top) / U; // poke the scenery
       for (const a of rooms) for (const [mx, my, k] of a.marks) if (abs(x - mx) < 65 * k && y < my + 15 && y > my - 125 * k) { wild[a.r] = clock; Sound.play(pick(['spring', 'boing', 'mod', 'poof', 'size'])); $('tale').textContent = pick(['Hands off my things.', 'Do that again. I dare you.', 'That was expensive.', 'It bites, you know.', 'Stop poking my world.']); return; }
     };
   }
@@ -121,7 +121,7 @@ const WorldMap = (() => {
     return { x: a.x + (b.x - a.x) * ease(t), y: a.y + (b.y - a.y) * (1.5 * t * (1 - t) + t ** 3), r: t < .5 ? a.r : b.r };
   }
   const mark = i => document.querySelectorAll('.node').forEach(b => b.classList.toggle('now', +b.dataset.i === i));
-  const scroll = (i, smooth) => $('map').scrollTo({ top: nodes[i].y - $('map').clientHeight * .5, behavior: smooth ? 'smooth' : 'auto' });
+  const scroll = (i, smooth) => $('map').scrollTo({ top: nodes[i].y - $('map').clientHeight * (hand ? .58 : .5), behavior: smooth ? 'smooth' : 'auto' });
   function go(i, dur) { chosen = i; mark(i); onPick(i); if (calm.matches) { me = i; walk = null; } else if (abs(i - me) > .01) walk = { from: me, to: i, t: 0, dur: dur || min(1.3, .55 + abs(i - me) * .08) }; }
 
   function landmark(q, a, [x, y, k], n, t, eye) {
@@ -133,7 +133,7 @@ const WorldMap = (() => {
     }); q.restore();
   }
   function scenery(t) {
-    const view = $('map').clientHeight, y0 = $('map').scrollTop, tall = Math.ceil(view * (1 + 2 * SPARE)), k = min(dpr, Math.sqrt(4e6 / (W * tall))), w = Math.round(W * k), h = Math.round(tall * k);
+    const view = $('map').clientHeight, y0 = $('map').scrollTop, tall = Math.ceil(view * (1 + 2 * SPARE)), k = min(dpr * U, Math.sqrt(4e6 / (W * tall))), w = Math.round(W * k), h = Math.round(tall * k);
     if (sky.width !== w || sky.height !== h) { sky.width = w; sky.height = h; sky.style.height = tall + 'px'; skyTop = -1e9; }
     if (y0 < skyTop + view * .08 || y0 + view > skyTop + tall - view * .08) { skyTop = Math.round(max(0, min(H - tall, y0 - view * SPARE))); sky.style.top = skyTop + 'px'; } // it only moves when the painted part runs out, so scrolling stays smooth
     const q = sky.getContext('2d'), eye = spot(me); q.setTransform(k, 0, 0, k, 0, -skyTop * k);
