@@ -30,6 +30,7 @@ try {
 if (!STAGES[save.stage]) save.stage = 0;
 const track = (name, data) => { try { posthog.capture(name, data); } catch {} }; // counted by PostHog, set up in index.html; without it nothing happens. Only numbers, plain words and true or false
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
+addEventListener('storage', e => { try { const other = e.key === KEY && JSON.parse(e.newValue); if (other && other.v === save.v) { save = { ...save, ...other }; soundText(); if (mode === 'map') shelf(); } } catch {} }); // played in another tab: go on from there, or the next store() would wipe it
 
 let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = 0, scored = false, hinted = false, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, crack = 0, snapped = false, helped = false, sure = false, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, E = { a: 0, b: 20 }, rows = 10, sunk = 0, D = { x: 17, y: 11, k: .7, tall: false }, U = 1, hand = false, upright = false, quiet = 0; // E: how far the scenery goes, left and right. rows: how many tiles fit the height of the screen, sunk: how far the view is moved down at rest to have the floor in it (phones only). U: how much bigger or smaller menus and counters are drawn. hand: a phone held sideways. upright: they insist on portrait. quiet: seconds until his bubble goes. roomDeaths: in this go at the room, scored: played from its first door without skipping, so it counts for stars, hinted: they asked for the trick
 const keys = new Set(); let padX = 0, padJ = false, tapJ = false; // tapJ: a jump pressed and let go between two frames still counts
@@ -184,6 +185,7 @@ function celebrate(i, was, ending, prize) {
   $('better').hidden = more > 3 || !!ending; $('better').innerHTML = more === 1 ? 'Again' : `Again for <span role="img" aria-label="${more} stars">${starSvg(1).repeat(Math.min(more, 3))}</span>`; $('better').onclick = () => { track('again', { r: r + 1 }); cut(); play(STAGES.find(x => x.r === r)); };
   $('wonSay').textContent = near || (!n ? 'Not one death. I am checking the tape.' : pick(n < 6 ? ['Enjoy it. It gets worse.', 'Dance now. Cry later.', 'Very nice. The next one hates you.'] : [`${n} deaths and you dance about it.`, 'You call that dancing? You call that winning?', 'Show your friends. Leave out the part where you died.', `Only ${n} deaths. Put that on a shirt.`]));
   $('onward').textContent = ending ? `Get your ${ending}` : STAGES[i].r === r ? 'Back to the map' : `Next: ${ROOMS[STAGES[i].r].name}`; $('onward').onclick = () => { cut(); ending ? finish(ending) : toMap(i, was); }; // he walks there on the map
+  if (!$('toast').hidden) place(); // everything is where it stays now
   $('onward').focus(); paintDance(); film(); soon('onward', 3);
 }
 // Nobody has to press anything to keep playing: the button fills up and then presses itself. Doing something else calls it off.
@@ -268,7 +270,7 @@ function cups() {
   $('numbers').innerHTML = ways.map(([k, n]) => `<li>${markSvg(DEATHS[k])}<span>${NAMES[k]}</span><b>${n}</b><i style="width:${Math.max(4, n / ways[0][1] * 100)}%"></i></li>`).join('');
   $('cupBack').focus({ preventScroll: true });
 }
-function leave() { mode = 'map'; show('world'); $('toCups').focus({ preventScroll: true }); }
+function leave() { mode = 'map'; show('world'); if (WorldMap.stale) toMap(WorldMap.chosen); /* the window changed in there */ $('toCups').focus({ preventScroll: true }); }
 const SQUARES = { '🟩': '#5bd6a0', '🟨': '#ffd23f', '🟥': '#ff5c6c', '⬛': '#ffffff38' };
 function finish(ending = '') {
   const key = ending === 'key', day = run && run.day, all = day && run.doors === 5, was = run && run.was, better = run && !day && run.doors > was;
@@ -358,13 +360,13 @@ $('jump').addEventListener('pointerdown', e => { $('jump').setPointerCapture(e.p
 for (const k of ['pointerup', 'pointercancel']) { $('pad').addEventListener(k, () => setPad(0)); $('jump').addEventListener(k, () => { padJ = false; $('jump').classList.remove('on'); }); }
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => { keys.clear(); pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else if (mode === 'map') shelf(); }); // back again: it may be another day
 $('play').onclick = () => { track('start'); play(); }; // the first visit goes straight into the first level
 $('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('toMap').onclick = $('home').onclick = () => toMap();
 const teased = f => () => { if (enoughDoors()) f(); else $('tale').textContent = 'That is for people who have beaten six doors.'; };
 $('forever').onclick = teased(() => forever()); $('again').onclick = () => forever(); $('today').onclick = () => { if (Road.until(save)) $('tale').textContent = `That is for people who got through the first ${Road.SOON} levels.`; else if (mine() && !mine().deaths) $('tale').textContent = `One go a day. You had it. Tomorrow it is ${tomorrow(Road.daily(ROOMS, today()).n).toLowerCase()}.`; else daily(); }; // no deaths written down: played before version 6
 for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (mode !== 'title') Sound.start(); }); // the map can be the first thing on screen, and sound has to wait for a touch
-for (const k of ['pointerdown', 'wheel']) $('map').addEventListener(k, stay, { passive: true }); // looking round the map: no hurry
+for (const k of ['pointerdown', 'wheel']) $('world').addEventListener(k, stay, { passive: true }); // looking round the map, or at the buttons in its corners: no hurry
 $('retry').onclick = () => { $('retry').blur(); mode === 'play' ? attempt() : hurry(); }; $('share').onclick = share;
 $('toCups').onclick = cups; $('cupBack').onclick = leave; $('pause').onclick = pause; $('resume').onclick = resume;
 $('skip').onclick = () => { if (sure) return skip(); sure = true; $('skip').textContent = 'Sure?'; $('menuSay').textContent = 'No stars for this go, then. Press it again.'; };
