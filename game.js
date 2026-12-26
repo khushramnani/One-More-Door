@@ -259,7 +259,7 @@ function pause() {
   $('menuSay').textContent = tries > 4 ? `${tries} deaths here. Hint: my eyes look at what is about to get you.` : 'No shame. Some shame.';
   $('resume').focus();
 }
-function resume() { mode = 'play'; show(null); Sound.hold(false); letGo(); document.activeElement.blur(); }
+function resume() { mode = 'play'; Sound.hold(false); sideways(); show(null); letGo(); document.activeElement.blur(); }
 function letGo() { keys.clear(); setPad(0); padJ = tapJ = false; $('jump').classList.remove('on'); } // let go of everything
 
 // ---- input ----
@@ -280,9 +280,14 @@ const hurry = () => { if (mode === 'dead' && timer > .22) timer = 9; }; // any p
 const coarse = matchMedia('(pointer: coarse)'), pocket = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent), finger = () => pocket || coarse.matches; let touch = finger(); // pocket: says it is a phone, which phone simulators do too
 const phone = () => pocket || (coarse.matches && Math.min(screen.width, screen.height) < 600); // asks about the browser, the finger and the screen, never the window: a small or zoomed window on a computer is not a phone
 function sideways() { // phones play in landscape. Where the browser cannot turn itself (iPhones), #turn asks them to
-  const e = document.documentElement; if (phone() && !upright && e.requestFullscreen && !document.fullscreenElement) e.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
+  const e = document.documentElement; if (phone() && !upright && e.requestFullscreen) (document.fullscreenElement ? Promise.resolve() : e.requestFullscreen({ navigationUI: 'hide' })).then(() => screen.orientation.lock('landscape')).catch(() => {});
 }
 $('upright').onclick = () => { upright = true; layout(); };
+$('sideways').hidden = !document.documentElement.requestFullscreen; $('sideways').onclick = sideways; // for a phone with its rotation locked
+function turned(on) { // the card that asks them to turn the phone comes or goes. Nobody is dropped back into the middle of a jump
+  $('turn').hidden = !on; letGo(); if (MENUS.includes(mode)) return;
+  Sound.hold(on); if (!on && s.t > 0) pause();
+}
 function touchUI() { $('pad').hidden = $('jump').hidden = !touch || MENUS.includes(mode); layout(); }
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch) { touch = true; touchUI(); } });
 const setPad = x => { padX = x; $('pad').children[0].classList.toggle('on', x < 0); $('pad').children[1].classList.toggle('on', x > 0); };
@@ -333,11 +338,11 @@ function frame(now) {
   const slow = dt * (mode === 'clear' && timer < beat() && !calm.matches ? .45 : 1); ouch = Math.max(0, ouch - dt * 1.6); crack = Math.max(0, crack - dt * .8);
   for (const b of bits) { b.vy += (b.paper ? 9 : 30) * slow; if (b.paper) b.vx *= 1 - slow * 1.5; b.x += b.vx * slow; b.y += b.vy * slow; b.life -= slow; } bits = bits.filter(b => b.life > 0);
   if (hand) { // his bubble hangs in the sky: gone once it has been read, and see-through when they are behind it
-    if (playing) quiet -= dt; const e = $('say'), [x, y] = onScreen([s.p.x + .3, s.p.y + .4]).map((v, i) => v * T + (i ? oy : ox));
-    e.style.opacity = quiet <= 0 ? 0 : Math.min(x > e.offsetLeft - T && x < e.offsetLeft + e.offsetWidth + T && y < e.offsetTop + e.offsetHeight + T ? .25 : 1, quiet * 3);
+    if (playing) quiet -= dt; const e = $('say'), behind = [s.p, s.q].some(p => { if (!p) return false; const [x, y] = onScreen([p.x + .3, p.y + .4]).map((v, i) => v * T + (i ? oy : ox)); return x > e.offsetLeft - T && x < e.offsetLeft + e.offsetWidth + T && y < e.offsetTop + e.offsetHeight + T; });
+    e.style.opacity = quiet <= 0 ? 0 : Math.min(behind ? .25 : 1, quiet * 3);
   }
   for (const i of ['level', 'deaths']) { // the counters lie over the room too: see-through while the player or the door is behind them
-    const e = $(i), r = hand && e.getBoundingClientRect(); e.style.opacity = hand && [[s.p.x + .3, s.p.y + .4], [s.door.x + .5, s.door.y]].some(v => { const [x, y] = onScreen(v); return x * T + ox > r.left - T && x * T + ox < r.right + T && y * T + oy > r.top - T && y * T + oy < r.bottom + T; }) ? .35 : '';
+    const e = $(i), r = hand && e.getBoundingClientRect(); e.style.opacity = hand && [[s.p.x + .3, s.p.y + .4], [s.door.x + .5, s.door.y], ...(s.q ? [[s.q.x + .3, s.q.y + .4]] : [])].some(v => { const [x, y] = onScreen(v); return x * T + ox > r.left - T && x * T + ox < r.right + T && y * T + oy > r.top - T && y * T + oy < r.bottom + T; }) ? .35 : '';
   }
   if (freeze > 0) { freeze -= dt; return paint(); }
   cam += (camTo() - cam) * Math.min(1, dt * 9);
@@ -370,23 +375,23 @@ function confetti(x, y, n) { for (let i = 0; i < (calm.matches ? 12 : n); i++) b
 
 // ---- drawing, in tile units ----
 function layout() {
-  const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr; dpr = Math.min(finger() ? 2 : 4, devicePixelRatio || 1); /* zooming in on a computer raises this, and stays sharp */ // whole pixels keep the walls seamless
+  const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr, cut = k => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cut-' + k)) || 0; dpr = Math.min(finger() ? 2 : 4, devicePixelRatio || 1); /* zooming in on a computer raises this, and stays sharp */ // whole pixels keep the walls seamless
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const tall = h > w * .95; U = Math.max(1, Math.min(w / 1920, h / 1080)); if (!finger()) U = Math.min(U, tall ? w / 340 : w / 620, tall ? h / 560 : h / 330); document.documentElement.style.setProperty('--u', U); // zoomed far out or far in, menus and counters keep their share of the window
-  const low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84 * U), top = low ? 4 : slim ? 10 : 54 * U, home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, help = tall && !home && !$('offer').hidden ? 46 : 0, words = (home ? 200 : 78 + help) * U;
-  E = { a: 0, b: 20 }; rows = 10; sunk = 0; hand = phone() && !tall; document.body.classList.toggle('hand', hand); $('say').style.opacity = '';
-  const turn = phone() && tall && !upright && !MENUS.includes(mode); if ($('turn').hidden === turn) { $('turn').hidden = !turn; letGo(); }
+  const low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84 * U), top = low ? 4 : slim ? 10 : 54 * U + Math.max(0, cut('t') - 8), home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, help = tall && !home && !$('offer').hidden ? 46 : 0, words = (home ? 200 : 78 + help) * U;
+  E = { a: 0, b: 20 }; rows = 10; sunk = 0; hand = phone() && !tall; if (hand) upright = false; document.body.classList.toggle('hand', hand); $('say').style.opacity = '';
+  const turn = phone() && tall && !upright && !MENUS.includes(mode); if ($('turn').hidden === turn) turned(turn);
   $('hud').classList.toggle('slim', slim); // slim: counters go in the side margins so the room can be taller
   V = mode !== 'title' && s && s.wrap ? { x: 0, y: 0, w: 20, h: 11 } : { x: 1, y: 1, w: 18, h: 10 }; // rooms without edges show their outermost tiles too
   T = Math.floor(Math.min(w / (V.w + .3), tall ? h * .5 / V.h : (h - top - 4) / (V.h + 1.5)) * dpr) / dpr; ox = px((w - 20 * T) / 2);
   if (hand) { // the room fills the width of the screen, and everything else is laid over it. What does not fit the height is looked up at when they climb
-    const cut = k => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cut-' + k)) || 0, l = cut('l'), r = cut('r'), seat = s && s.objs.some(o => o.k === 'anvil'); // seat: rooms where something has to land on his head keep him in the floor
+    const l = cut('l'), r = cut('r'), b = cut('b'), seat = s && s.objs.some(o => o.k === 'anvil'), high = s && s.H === 11 && (s.q || s.objs.some(o => o.k === 'spikes' && o.dir === 'd')); // seat: rooms where something has to land on his head keep him in the floor. high: rooms with a twin upstairs or teeth in the ceiling show all of their height. b: the strip iPhones keep for swiping home
     const whole = !V.y || (mode !== 'title' && at && ROOMS[at.r].loops[at.l].view); // rooms that turn or have no edges have to be seen whole
-    T = Math.floor(Math.min(h / (whole ? V.h : seat ? 9 : 7), (w - l - r) / V.w) * dpr) / dpr; ox = px(l + (w - l - r - V.w * T) / 2 - V.x * T); oy = -V.y * T; // height to spare goes to the land, where the thumbs are
-    if (!whole) { rows = h / T; sunk = Math.max(0, 8 + (seat ? 2 : Math.max(1.25, 58 / T)) - rows); }
-    const edge = Math.max(8, l), k = Math.min(h * .07, T * .72, Math.max(20, (ox + V.x * T - edge) / 4.4)), free = edge + (seat ? 128 : 4.3 * k * 1.25 + 14), land = h - oy - (9 - sunk) * T, pad = Math.min(96, land - 8);
+    T = Math.floor(Math.min(whole ? h / V.h : seat ? h / 9 : high ? Math.min(h / 9.25, (h - 58 - b) / 8) : h / 7, (w - l - r) / V.w) * dpr) / dpr; ox = px(l + (w - l - r - V.w * T) / 2 - V.x * T); oy = -V.y * T; // height to spare goes to the land, where the thumbs are
+    if (!whole) { rows = h / T; sunk = Math.max(0, 8 + (seat ? 2 : Math.max(1.25, (58 + b) / T)) - rows); }
+    const edge = Math.max(8, l), k = Math.min(h * .07, T * .72, Math.max(20, (ox + V.x * T - edge) / 4.4)), free = edge + (seat ? 128 : 4.3 * k * 1.25 + 14), land = h - oy - (9 - sunk) * T, pad = Math.min(96, land - 8 - b);
     D = seat ? { x: 17.05, y: 11 - sunk, k: .72, tall } : { x: (edge + 2.15 * k - ox) / T, y: (4 + 2.3 * k - oy) / T, k: k / T, tall, corner: true };
-    const st = document.body.style; st.setProperty('--under', seat ? '0px' : 4.05 * k * 1.25 + 'px'); st.setProperty('--pad', pad + 'px'); st.setProperty('--lift', Math.min(24, (land - pad) / 2) + 'px');
+    const st = document.body.style; st.setProperty('--under', seat ? '0px' : 4.05 * k * 1.25 + 'px'); st.setProperty('--pad', pad + 'px'); st.setProperty('--lift', b + Math.min(24, (land - b - pad) / 2) + 'px');
     if (!V.y) E = { a: 0, b: 20 }; else { const m = Math.max(10 + ox / T, (w - ox) / T - 10); V = { x: 10 - m, y: 1, w: 2 * m, h: 10 }; E = { a: 8 - m, b: 12 + m }; } // even on both sides, so that it can be mirrored and turned over, and a bit over so that a tilted room has no ends
     $('hud').classList.add('slim'); $('offer').classList.remove('under'); $('offer').style.top = ''; $('say').className = seat ? 'bubble' : 'bubble tail';
     Object.assign($('say').style, { left: free + 'px', right: 'auto', width: 'max-content', maxWidth: Math.min(430, w - r - 64 - free) + 'px', top: '10px', bottom: 'auto', maxHeight: 'none' });

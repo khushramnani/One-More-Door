@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: dark; --u: 1; --cut-l: env(safe-area-inset-left, 0px); --cut-r: env(safe-area-inset-right, 0px); touch-action: pan-x pan-y; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, env(safe-area-inset-top)); --low: max(16px, env(safe-area-inset-bottom)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  :root { color-scheme: dark; --u: 1; --cut-l: env(safe-area-inset-left, 0px); --cut-r: env(safe-area-inset-right, 0px); --cut-t: env(safe-area-inset-top, 0px); --cut-b: env(safe-area-inset-bottom, 0px); touch-action: pan-x pan-y; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, var(--cut-t)); --low: max(16px, var(--cut-b)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   * { box-sizing: border-box; min-width: 0; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--g); color: #fff;
     font: 700 17px/1.35 Nunito, "Trebuchet MS", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -80,7 +80,7 @@
   @media (max-height: 560px) and (orientation: landscape) { #won > div { width: min(100%, 700px); grid-template-columns: auto 1fr; align-items: center; gap: 24px; } #dance { width: min(44vw, 82vh); } }
   @media (max-height: 560px) and (orientation: landscape) { /* too short for one column */
     #menu > div { width: min(100%, 600px); grid-template-columns: auto 1fr; column-gap: 24px; align-items: center; } #menu .imp { grid-row: 1 / span 5; }
-    #end > div { width: min(100%, 640px); grid-template-columns: 1fr 1fr auto; gap: 8px; } #end > div > * { grid-column: 1 / 3; } #end #copy { grid-column: 1; } #end #home { grid-column: 2; } #end dl { grid-column: 3; grid-row: 1 / span 7; margin-left: 24px; align-self: center; } #end dl:empty { display: none; } #end .imp { width: 96px; height: 76px; } #end h2 { font-size: 32px; } #end button { min-height: 44px; padding: 10px; }
+    #end > div { width: min(100%, 640px); grid-template-columns: 1fr 1fr auto; gap: 8px; } #end > div > * { grid-column: 1 / 3; } #end #copy { grid-column: 1; } #end #home { grid-column: 2; } #end dl { grid-column: 3; grid-row: 1 / span 7; margin-left: 24px; align-self: center; font-size: 15px; line-height: 1.3; gap: 2px 16px; } #end dl:empty { display: none; } #end .imp { width: 96px; height: 76px; } #end h2 { font-size: 32px; } #end button { min-height: 44px; padding: 10px; }
   }
   @media (max-height: 345px) { .sheet > div { gap: 8px; } .sheet h2 { font-size: 30px; } .sheet .main { min-height: 50px; }
     #end .imp { display: none; } #end dl { font-size: 14px; line-height: 1.3; gap: 0 14px; } #menu .imp { grid-row: 1 / span 4; } #menu .icons { grid-column: 1; grid-row: 5; } #menu .pair { grid-column: 2; grid-row: 4 / span 2; align-self: center; } }
@@ -134,6 +134,7 @@
 <div id="turn" class="sheet" hidden><div>
   <canvas class="imp"></canvas><h2>Turn your phone</h2><p>I need more room to be horrible.</p>
   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.800h2"/></svg>
+  <button id="sideways" class="main">Turn it for me</button>
   <button id="upright" class="quiet">Play it like this anyway</button>
 </div></div>
 <script src="sim.js"></script>
