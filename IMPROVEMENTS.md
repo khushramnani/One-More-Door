@@ -227,4 +227,16 @@ Cut down from a longer ChatGPT spec after checking it against the code.
    and 50 doors and remembers the last five goes.
 
 Cut: weekly contract, forever loop ghost (its doors are random, so there is no run to
-race), a second secret ending, analytics, a new save layout and an event system.
+race), a second secret ending, a new save layout and an event system.
+
+## Coming back (built 2026-12-26)
+
+1. **Counting.** `track` in `game.js` sends a few events to Vercel Web Analytics: `start`,
+   `room`, `skip`, `again`, `daily`, `daily_done`, `back` and `share`. It was on the cut list
+   until the goal became bringing people back. Nothing is sent until Web Analytics is on in the
+   Vercel dashboard and its script tag is in `index.html`. Custom events need a paid plan.
+2. **A link** in every share text and on the dance card (`LINK`).
+3. **The star counter** shows the next bonus room, not the total.
+4. **Days running** at today's door (`Road.turnUp`). Turning up counts, winning does not. One
+   missed day is forgiven, and the next one after a full week. He also says what tomorrow is.
+5. **A line** when they have been away for a day or more (`save.last`).
