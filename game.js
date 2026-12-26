@@ -569,7 +569,7 @@ function paintDance() {
   guy(-.3, -.8, c[2], '#fff', { face: m.face, walk: b, moving: true, squish: m.squish, scarf: c[3] }); q.restore();
   if (!soft) for (let i = 0; i < 26; i++) { const y = (i * 1.7 + t * (1.4 + i % 3 * .5)) % 9 - .5; q.save(); q.translate((i * 2.93 + Math.sin(t * 2 + i) * .3) % 10, y); q.rotate(i + t * 3); q.scale(1, Math.sin(t * 6 + i)); rect(-.1, -.07, .2, .14, [c[3], '#fff', '#ffd23f', '#5ff0dc', '#ff8fb1'][i % 5]); q.restore(); }
   q.fillStyle = c[2]; q.textAlign = 'center'; q.font = `1.25px ${big}`; q.fillText(`${name(at.r)} beaten`, 5, 1.45); q.font = `.62px ${big}`; if (scored) q.fillText(n ? `with ${n} ${n === 1 ? 'death' : 'deaths'}` : 'without dying once', 5, 2.3);
-  q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `.62px ${big}`; q.fillText(LINK.slice(8), .5, 9.35);
+  q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `.54px ${big}`; q.fillText(LINK.slice(8), .5, 9.32);
   q.save(); q.translate(8.5, 9.05); q.scale(.42, .42); devil(q, c, { mood: 'sulk', t, look: [-1, -.6], still: soft }); q.restore(); g = main;
 }
 function paint() {
