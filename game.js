@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id), cv = $('c'); let g = cv.getContext(
 const STAGES = ROOMS.flatMap((room, r) => room.loops.map((_, l) => ({ r, l })));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const KEY = 'one-more-door';
+const LINK = 'https://one-more-door.vercel.app'; // goes with everything they share. Written out, so a test server never sends its own address
 const LAST = ROOMS.findLastIndex(r => !r.bonus); // the last room of the main road
 const name = r => r > LAST ? `Bonus ${r - LAST}` : `Level ${r + 1}`, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // past: rooms beaten or skipped. low: fewest deaths in one go at a room. room: a room half way through. daily: today's one attempt. by: deaths on the road, in the forever loop and at today's door, counted since version 6. got: trophies given, feats and days: what some of them need. pieces: of the front door, by room. runs: the last five in the forever loop.
@@ -207,7 +208,7 @@ async function share() {
   if (await send(waited) && mode === 'dance' && mine === filmed) soon('onward', 3); // sent: on we go
 }
 async function send(waited) {
-  const n = roomDeaths, data = { files: [clip], text: `I beat ${name(at.r).toLowerCase()} of One More Door${scored ? ` with ${plural(n, 'death')}` : ''}. Your turn.` };
+  const n = roomDeaths, data = { files: [clip], text: `I beat ${name(at.r).toLowerCase()} of One More Door${scored ? ` with ${plural(n, 'death')}` : ''}. Your turn. ${LINK}` }; // in the text: some apps drop a url sent next to a file
   try { if (navigator.canShare && navigator.canShare(data)) { await navigator.share(data); return true; } } catch (e) { if (e.name === 'AbortError') return true; if (waited) { $('share').textContent = 'Ready. Tap to send'; return false; } } // they closed the share sheet
   const a = document.createElement('a'); a.href = URL.createObjectURL(clip); a.download = clip.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $('share').textContent = 'Saved. Now send it to someone'; return true;
 }
@@ -359,7 +360,7 @@ const soundText = () => { for (const b of document.querySelectorAll('[data-k]'))
 const toggle = k => { save[k] = !save[k]; soundText(); store(); };
 for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => toggle(b.dataset.k);
 $('copy').onclick = async () => {
-  const day = run && run.day, text = day ? `One More Door, day ${day.n}: ${LIGHT[day.mod][0].toLowerCase()}\n${Road.squares(save.daily)} ${run.doors} of 5 doors, ${run.lives ? `${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : 'no lives left'}\n${run.doors === 5 ? 'The devil is sulking. Your turn.' : 'The devil wins. Your turn.'}` : run ? `One More Door: I got through ${plural(run.doors, 'door')} in the forever loop.` : save.key && $('endName').textContent === 'Home owner' ? `I got the spare key in One More Door. ${Road.stars(save)} stars, ${save.deaths} deaths.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`;
+  const day = run && run.day, text = (day ? `One More Door, day ${day.n}: ${LIGHT[day.mod][0].toLowerCase()}\n${Road.squares(save.daily)} ${run.doors} of 5 doors, ${run.lives ? `${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : 'no lives left'}\n${run.doors === 5 ? 'The devil is sulking. Your turn.' : 'The devil wins. Your turn.'}` : run ? `One More Door: I got through ${plural(run.doors, 'door')} in the forever loop.` : save.key && $('endName').textContent === 'Home owner' ? `I got the spare key in One More Door. ${Road.stars(save)} stars, ${save.deaths} deaths.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`) + '\n' + LINK;
   if (touch && navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; }
 };
@@ -568,7 +569,7 @@ function paintDance() {
   guy(-.3, -.8, c[2], '#fff', { face: m.face, walk: b, moving: true, squish: m.squish, scarf: c[3] }); q.restore();
   if (!soft) for (let i = 0; i < 26; i++) { const y = (i * 1.7 + t * (1.4 + i % 3 * .5)) % 9 - .5; q.save(); q.translate((i * 2.93 + Math.sin(t * 2 + i) * .3) % 10, y); q.rotate(i + t * 3); q.scale(1, Math.sin(t * 6 + i)); rect(-.1, -.07, .2, .14, [c[3], '#fff', '#ffd23f', '#5ff0dc', '#ff8fb1'][i % 5]); q.restore(); }
   q.fillStyle = c[2]; q.textAlign = 'center'; q.font = `1.25px ${big}`; q.fillText(`${name(at.r)} beaten`, 5, 1.45); q.font = `.62px ${big}`; if (scored) q.fillText(n ? `with ${n} ${n === 1 ? 'death' : 'deaths'}` : 'without dying once', 5, 2.3);
-  q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `.62px ${big}`; q.fillText('One More Door', .5, 9.35);
+  q.fillStyle = '#fff'; q.textAlign = 'left'; q.font = `.62px ${big}`; q.fillText(LINK.slice(8), .5, 9.35);
   q.save(); q.translate(8.5, 9.05); q.scale(.42, .42); devil(q, c, { mood: 'sulk', t, look: [-1, -.6], still: soft }); q.restore(); g = main;
 }
 function paint() {
