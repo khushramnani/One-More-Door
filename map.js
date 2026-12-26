@@ -165,10 +165,10 @@ const WorldMap = (() => {
     ROOMS.forEach((room, r) => {
       const h = tall[r] + (r ? 0 : 130), c = LOOKS[r], base = bottom - (r ? 0 : 130);
       room.loops.forEach((_, l) => { const i = nodes.length; nodes.push({ r, l, x: W / 2 + sin(i * .82 + .5) * amp, y: base - FOOT - (l ? HEAD - 40 + (l - 1) * STEP + 12 : 50) }); });
-      const n = nodes[nodes.length - room.loops.length], left = n.x > W / 2, side = nodes[nodes.length - 1].x > W / 2 ? 'left' : 'right', k = W < 600 ? .9 : 1.3;
+      const n = nodes[nodes.length - room.loops.length], left = n.x > W / 2, k = W < 600 ? .9 : 1.3;
       const marks = [[left ? max(70, W * .2) : min(W - 70, W * .8), base - 118, k]]; if (W > 760) marks.push([left ? W * .93 : W * .07, bottom - 60 - h * .26, .9], [left ? W * .82 : W * .18, bottom - 60 - h * .1, .6]);
       rooms.push({ r, c, top: bottom - h, bottom, h, marks, peek: left ? W * .74 : W * .26 });
-      html += `<h3 style="top:${bottom - h + 58}px;${side}:max(18px,${W / 2 - 360}px);text-align:${side};color:${parseInt(c[0].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`;
+      html += `<h3 style="top:${n.y + 6}px;${left ? 'right' : 'left'}:${(left ? W - n.x : n.x) + 54}px;max-width:${min(260, (left ? n.x : W - n.x) - 66)}px;text-align:${left ? 'right' : 'left'};color:${parseInt(c[1].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`; // beside its door, on the side with more room: the buttons in the corner never cover it there
       bottom -= h;
     });
     line = new Path2D(nodes.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = nodes[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join(''));
@@ -180,7 +180,7 @@ const WorldMap = (() => {
     box.style.height = H + 'px'; box.innerHTML = html; sky = $('scene'); skyTop = -1e9; puffs = []; wild = {};
     for (const id of ['me', 'runner']) $(id).width = $(id).height = 240;
     box.onclick = e => {
-      const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) onPeek(nodes[+b.dataset.i].r); else if (!b.disabled) go(+b.dataset.i); return; }
+      const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) { mark(+b.dataset.i); onPeek(nodes[+b.dataset.i].r); } else if (!b.disabled) go(+b.dataset.i); return; }
       const o = box.getBoundingClientRect(), x = (e.clientX - o.left) / U, y = (e.clientY - o.top) / U; // poke the scenery
       for (const a of rooms) for (const [mx, my, k] of a.marks) if (abs(x - mx) < 65 * k && y < my + 15 && y > my - 125 * k) { wild[a.r] = clock; Sound.play(pick(['spring', 'boing', 'mod', 'poof', 'size'])); $('tale').textContent = pick(['Hands off my things.', 'Do that again. I dare you.', 'That was expensive.', 'It bites, you know.', 'Stop poking my world.']); return; }
     };
