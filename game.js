@@ -163,8 +163,9 @@ function verdict({ got, had, d }, doors) { // what the stars nearly were
 // A level is done: the little guy dances, and the dance is filmed as it plays so it can be sent to someone.
 let since = 0, clip = null, reel = null, filmed = null;
 // What this go cost, what the best one cost, and what the stars are for.
+const shutRoom = () => ROOMS.findIndex((x, r) => x.bonus && !Road.open(ROOMS, save, r)); // the next bonus room to open, -1 when all of them are
 function tally({ got, had, low, d }) {
-  const extra = ROOMS.findIndex((x, r) => x.bonus && !Road.open(ROOMS, save, r)), won = fresh.find(r => ROOMS[r].bonus), out = [];
+  const extra = shutRoom(), won = fresh.find(r => ROOMS[r].bonus), out = [];
   if (d !== null) out.push(low === undefined ? `${plural(d, 'death')} this go.` : d < low ? `${plural(d, 'death')} this go. New best, it was ${low}.` : `${plural(d, 'death')} this go. Your best is ${low}.`);
   if (d !== null && had > got) out.push(`You keep your ${plural(had, 'star')}.`);
   if (won) out.push(`${ROOMS[won].name} just opened.`); else if (extra > 0) out.push(`${plural(ROOMS[extra].bonus - Road.stars(save), 'more star')} to open ${ROOMS[extra].name.toLowerCase()}.`);
@@ -274,7 +275,8 @@ function toTitle() { // only ever seen on the first visit: after that the map is
 }
 function shelf() { // the corner of the map: stars, and two things to do besides the road
   const ok = enoughDoors(), need = 6 - Object.keys(save.won).length, row = (id, title, small, lock) => { $(id).innerHTML = `${title}<small>${lock ? `${LOCK}${lock}` : small}</small>`; $(id).classList.toggle('shut', !!lock); }, d = mine(), left = Road.until(save);
-  $('total').innerHTML = `${starSvg(1)}${Road.stars(save)} / ${ROOMS.length * 3}`; $('total').setAttribute('aria-label', `${Road.stars(save)} of ${ROOMS.length * 3} stars`);
+  const extra = ROOMS[shutRoom()], n = Road.stars(save), of = extra ? extra.bonus : ROOMS.length * 3, opens = extra ? `opens ${extra.name}` : ''; // the nearest goal: the total of all stars looks too far away
+  $('total').innerHTML = `${starSvg(1)}<span>${n} / ${of}${opens && `<small>${opens}</small>`}</span>`; $('total').style.setProperty('--p', n / of); $('total').setAttribute('aria-label', `${n} of ${of} stars${opens && `, ${opens}`}`);
   row('today', "Today's door", !d ? LIGHT[Road.daily(ROOMS, today()).mod][0] : d.over || !d.deaths ? `Done: ${d.doors} of 5` : `${d.doors} of 5, ${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left`, left && `${left} more ${left === 1 ? 'level' : 'levels'}`); row('forever', 'Forever loop', save.best ? `Your best is ${save.best}` : 'How far can you get?', !ok && `${need} more ${need === 1 ? 'door' : 'doors'}`);
   const all = Road.trophies(ROOMS, save); $('toCups').innerHTML = `Trophies<small>${all.filter(t => t.won).length} of ${all.length}</small>`;
 }
