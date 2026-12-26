@@ -27,12 +27,12 @@ try {
 if (!STAGES[save.stage]) save.stage = 0;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, crack = 0, snapped = false, helped = false, sure = false, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, D = { x: 17, y: 11, k: .7, tall: false };
+let mode = 'title', s, at, run = null, tries = 0, clock = 0, timer = 0, iris = 1, irisAt = [10, 5], shake = 0, freeze = 0, swirl = 0, bits = [], T = 30, ox = 0, oy = 0, dpr = 1, laugh = 0, walk = 0, squish = 0, lastSay = '', later = null, mood = 'idle', roomDeaths = null, spin = 0, dim = 0, fell = [10, 9], cam = 0, stains = [], remark = '', ouch = 0, crack = 0, snapped = false, helped = false, sure = false, grin = 0, nagged = false, V = { x: 1, y: 1, w: 18, h: 10 }, E = { a: 0, b: 20 }, rows = 10, sunk = 0, D = { x: 17, y: 11, k: .7, tall: false }, U = 1, hand = false, upright = false, quiet = 0; // E: how far the scenery goes, left and right. rows: how many tiles fit the height of the screen, sunk: how far the view is moved down at rest to have the floor in it (phones only). U: how much bigger or smaller menus and counters are drawn. hand: a phone held sideways. upright: they insist on portrait. quiet: seconds until his bubble goes
 const keys = new Set(); let padX = 0, padJ = false, tapJ = false; // tapJ: a jump pressed and let go between two frames still counts
 
 // ---- running a level ----
 function say(text, then) {
-  lastSay = text; $('say').textContent = text; Sound.play('mumble', text, mode === 'dead' ? .28 : 0);
+  lastSay = text; $('say').textContent = text; quiet = 1.8 + text.length * .06; Sound.play('mumble', text, mode === 'dead' ? .28 : 0);
   if (!calm.matches) $('say').animate([{ transform: 'scale(.88)' }, { transform: 'scale(1.05)' }, { transform: 'none' }], 170);
   later = then ? { text: then, t: 1.5 } : null;
 }
@@ -249,9 +249,9 @@ function toMap(i = save.stage, from = null) {
 }
 function play(stage = STAGES[save.stage]) {
   run = null; const { bet, room } = save; if (bet && bet.r === stage.r) stage = STAGES.find(x => x.r === bet.r && x.l === bet.l); // a bet goes on where it was left
-  roomDeaths = bet && bet.r === stage.r ? bet.d : room && room.r === stage.r && room.l === stage.l ? room.n : null; Sound.start(); Sound.hold(false); enter(stage); show(null);
+  roomDeaths = bet && bet.r === stage.r ? bet.d : room && room.r === stage.r && room.l === stage.l ? room.n : null; Sound.start(); Sound.hold(false); sideways(); enter(stage); show(null);
 }
-function forever(more) { roomDeaths = null; run = { doors: 0, lives: 3, last: [], mirror: false, ...more }; Sound.start(); Sound.hold(false); enter(draw1()); show(null); }
+function forever(more) { roomDeaths = null; run = { doors: 0, lives: 3, last: [], mirror: false, ...more }; Sound.start(); Sound.hold(false); sideways(); enter(draw1()); show(null); }
 function pause() {
   if (mode !== 'play' && mode !== 'dead') return;
   if (mode === 'dead') attempt();
@@ -259,7 +259,8 @@ function pause() {
   $('menuSay').textContent = tries > 4 ? `${tries} deaths here. Hint: my eyes look at what is about to get you.` : 'No shame. Some shame.';
   $('resume').focus();
 }
-function resume() { mode = 'play'; show(null); Sound.hold(false); keys.clear(); padX = 0; padJ = false; document.activeElement.blur(); }
+function resume() { mode = 'play'; Sound.hold(false); sideways(); show(null); letGo(); document.activeElement.blur(); }
+function letGo() { keys.clear(); setPad(0); padJ = tapJ = false; $('jump').classList.remove('on'); } // let go of everything
 
 // ---- input ----
 const MENUS = ['title', 'pause', 'end', 'map', 'dance'];
@@ -276,7 +277,17 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(MAP[e.code]));
 const hurry = () => { if (mode === 'dead' && timer > .22) timer = 9; }; // any press skips the wait after a death
-let touch = matchMedia('(pointer: coarse)').matches;
+const coarse = matchMedia('(pointer: coarse)'), pocket = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent), finger = () => pocket || coarse.matches; let touch = finger(); // pocket: says it is a phone, which phone simulators do too
+const phone = () => pocket || (coarse.matches && Math.min(screen.width, screen.height) < 600); // asks about the browser, the finger and the screen, never the window: a small or zoomed window on a computer is not a phone
+function sideways() { // phones play in landscape. Where the browser cannot turn itself (iPhones), #turn asks them to
+  const e = document.documentElement; if (phone() && !upright && e.requestFullscreen) (document.fullscreenElement ? Promise.resolve() : e.requestFullscreen({ navigationUI: 'hide' })).then(() => screen.orientation.lock('landscape')).catch(() => {});
+}
+$('upright').onclick = () => { upright = true; layout(); };
+$('sideways').hidden = !document.documentElement.requestFullscreen; $('sideways').onclick = sideways; // for a phone with its rotation locked
+function turned(on) { // the card that asks them to turn the phone comes or goes. Nobody is dropped back into the middle of a jump
+  $('turn').hidden = !on; letGo(); if (MENUS.includes(mode)) return;
+  Sound.hold(on); if (!on && s.t > 0) pause();
+}
 function touchUI() { $('pad').hidden = $('jump').hidden = !touch || MENUS.includes(mode); layout(); }
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch) { touch = true; touchUI(); } });
 const setPad = x => { padX = x; $('pad').children[0].classList.toggle('on', x < 0); $('pad').children[1].classList.toggle('on', x > 0); };
@@ -315,7 +326,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   clock += dt; portraits();
-  if (count(dt)) return;
+  if (count(dt) || !$('turn').hidden) return;
   if (mode === 'dance') paintDance(); else if (mode === 'map') WorldMap.draw(dt);
   if (mode !== 'title' && MENUS.includes(mode)) return;
   const playing = mode === 'play'; Sound.live(playing && s.look === 2, playing ? s.wind : 0, playing && ROOMS[at.r].sound === 'climb' ? Math.round((1 - s.p.y / s.H) * 12) : 0);
@@ -326,6 +337,13 @@ function frame(now) {
   const turn = def.view === 'flip' ? Math.PI : def.view === 'jump' ? s.jumps * Math.PI : def.view === 'tilt' ? (calm.matches ? .1 : Math.sin(clock * 1.3) * .17) : 0; spin += (turn - spin) * Math.min(1, dt * 11); squish *= .82; swirl = Math.max(0, swirl - dt * 1.5);
   const slow = dt * (mode === 'clear' && timer < beat() && !calm.matches ? .45 : 1); ouch = Math.max(0, ouch - dt * 1.6); crack = Math.max(0, crack - dt * .8);
   for (const b of bits) { b.vy += (b.paper ? 9 : 30) * slow; if (b.paper) b.vx *= 1 - slow * 1.5; b.x += b.vx * slow; b.y += b.vy * slow; b.life -= slow; } bits = bits.filter(b => b.life > 0);
+  if (hand) { // his bubble hangs in the sky: gone once it has been read, and see-through when they are behind it
+    if (playing) quiet -= dt; const e = $('say'), behind = [s.p, s.q].some(p => { if (!p) return false; const [x, y] = onScreen([p.x + .3, p.y + .4]).map((v, i) => v * T + (i ? oy : ox)); return x > e.offsetLeft - T && x < e.offsetLeft + e.offsetWidth + T && y < e.offsetTop + e.offsetHeight + T; });
+    e.style.opacity = quiet <= 0 ? 0 : Math.min(behind ? .25 : 1, quiet * 3);
+  }
+  for (const i of ['level', 'deaths']) { // the counters lie over the room too: see-through while the player or the door is behind them
+    const e = $(i), r = hand && e.getBoundingClientRect(); e.style.opacity = hand && [[s.p.x + .3, s.p.y + .4], [s.door.x + .5, s.door.y], ...(s.q ? [[s.q.x + .3, s.q.y + .4]] : [])].some(v => { const [x, y] = onScreen(v); return x * T + ox > r.left - T && x * T + ox < r.right + T && y * T + oy > r.top - T && y * T + oy < r.bottom + T; }) ? .35 : '';
+  }
   if (freeze > 0) { freeze -= dt; return paint(); }
   cam += (camTo() - cam) * Math.min(1, dt * 9);
   if (mode === 'play') {
@@ -357,21 +375,37 @@ function confetti(x, y, n) { for (let i = 0; i < (calm.matches ? 12 : n); i++) b
 
 // ---- drawing, in tile units ----
 function layout() {
-  const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr; dpr = Math.min(2, devicePixelRatio || 1); // whole pixels keep the walls seamless
+  const w = innerWidth, h = innerHeight, px = n => Math.round(n * dpr) / dpr, cut = k => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cut-' + k)) || 0; dpr = Math.min(finger() ? 2 : 4, devicePixelRatio || 1); /* zooming in on a computer raises this, and stays sharp */ // whole pixels keep the walls seamless
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const tall = h > w * .95, low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84), top = low ? 4 : slim ? 10 : 54, home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, help = tall && !home && !$('offer').hidden ? 46 : 0, words = home ? 200 : 78 + help;
+  const tall = h > w * .95; U = Math.max(1, Math.min(w / 1920, h / 1080)); if (!finger()) U = Math.min(U, tall ? w / 340 : w / 620, tall ? h / 560 : h / 330); document.documentElement.style.setProperty('--u', U); // zoomed far out or far in, menus and counters keep their share of the window
+  const low = !tall && h < 480, slim = low || (!tall && (w - 18 * (h - 14) / 11.5) / 2 > 84 * U), top = low ? 4 : slim ? 10 : 54 * U + Math.max(0, cut('t') - 8), home = mode === 'title', keys = touch && !home ? (h >= 700 ? 156 : 108) : 16, help = tall && !home && !$('offer').hidden ? 46 : 0, words = (home ? 200 : 78 + help) * U;
+  E = { a: 0, b: 20 }; rows = 10; sunk = 0; hand = phone() && !tall; if (hand) upright = false; document.body.classList.toggle('hand', hand); $('say').style.opacity = '';
+  const turn = phone() && tall && !upright && !MENUS.includes(mode); if ($('turn').hidden === turn) turned(turn);
   $('hud').classList.toggle('slim', slim); // slim: counters go in the side margins so the room can be taller
   V = mode !== 'title' && s && s.wrap ? { x: 0, y: 0, w: 20, h: 11 } : { x: 1, y: 1, w: 18, h: 10 }; // rooms without edges show their outermost tiles too
   T = Math.floor(Math.min(w / (V.w + .3), tall ? h * .5 / V.h : (h - top - 4) / (V.h + 1.5)) * dpr) / dpr; ox = px((w - 20 * T) / 2);
+  if (hand) { // the room fills the width of the screen, and everything else is laid over it. What does not fit the height is looked up at when they climb
+    const l = cut('l'), r = cut('r'), b = cut('b'), seat = s && s.objs.some(o => o.k === 'anvil'), high = s && s.H === 11 && (s.q || s.objs.some(o => o.k === 'spikes' && o.dir === 'd')); // seat: rooms where something has to land on his head keep him in the floor. high: rooms with a twin upstairs or teeth in the ceiling show all of their height. b: the strip iPhones keep for swiping home
+    const whole = !V.y || (mode !== 'title' && at && ROOMS[at.r].loops[at.l].view); // rooms that turn or have no edges have to be seen whole
+    T = Math.floor(Math.min(whole ? h / V.h : seat ? h / 9 : high ? Math.min(h / 9.25, (h - 58 - b) / 8) : h / 7, (w - l - r) / V.w) * dpr) / dpr; ox = px(l + (w - l - r - V.w * T) / 2 - V.x * T); oy = -V.y * T; // height to spare goes to the land, where the thumbs are
+    if (!whole) { rows = h / T; sunk = Math.max(0, 8 + (seat ? 2 : Math.max(1.25, (58 + b) / T)) - rows); }
+    const edge = Math.max(8, l), k = Math.min(h * .07, T * .72, Math.max(20, (ox + V.x * T - edge) / 4.4)), free = edge + (seat ? 128 : 4.3 * k * 1.25 + 14), land = h - oy - (9 - sunk) * T, pad = Math.min(96, land - 8 - b);
+    D = seat ? { x: 17.05, y: 11 - sunk, k: .72, tall } : { x: (edge + 2.15 * k - ox) / T, y: (4 + 2.3 * k - oy) / T, k: k / T, tall, corner: true };
+    const st = document.body.style; st.setProperty('--under', seat ? '0px' : 4.05 * k * 1.25 + 'px'); st.setProperty('--pad', pad + 'px'); st.setProperty('--lift', b + Math.min(24, (land - b - pad) / 2) + 'px');
+    if (!V.y) E = { a: 0, b: 20 }; else { const m = Math.max(10 + ox / T, (w - ox) / T - 10); V = { x: 10 - m, y: 1, w: 2 * m, h: 10 }; E = { a: 8 - m, b: 12 + m }; } // even on both sides, so that it can be mirrored and turned over, and a bit over so that a tilted room has no ends
+    $('hud').classList.add('slim'); $('offer').classList.remove('under'); $('offer').style.top = ''; $('say').className = seat ? 'bubble' : 'bubble tail';
+    Object.assign($('say').style, { left: free + 'px', right: 'auto', width: 'max-content', maxWidth: Math.min(430, w - r - 64 - free) + 'px', top: '10px', bottom: 'auto', maxHeight: 'none' });
+    $('title').style.paddingTop = oy + 1.5 * T + 'px'; $('title').classList.remove('tall'); if (s) cam = camTo(); return;
+  }
   oy = px(top - V.y * T + (tall ? 0 : Math.max(0, h - top - (V.h + 1.5) * T) / 2));
-  $('offer').classList.toggle('under', tall); $('offer').style.top = tall ? oy + 11 * T + 8 + 'px' : '';
+  $('offer').classList.toggle('under', tall); $('offer').style.top = tall ? (oy + 11 * T + 8) / U + 'px' : '';
   const st = $('say').style, floor = oy + 11 * T; $('say').className = tall ? 'above' : 'beside';
   if (tall) { // phones: the devil gets everything between the room and the buttons
     const free = h - keys - floor - words, k = Math.max(20, Math.min(w / 5.6, free / 4.3)); D = { x: (w / 2 - ox) / T, y: (floor + words + (free - 4.05 * k) / 2 + 2.3 * k - oy) / T, k: k / T, tall };
-    const by = oy + D.y * T - 2.35 * k; Object.assign(st, { left: '16px', right: '16px', top: 'auto', bottom: h - by + 10 + 'px', width: 'auto', maxHeight: 'none' });
+    const by = oy + D.y * T - 2.35 * k; Object.assign(st, { left: '16px', right: '16px', top: 'auto', bottom: h - by + 10 + 'px', width: 'auto', maxWidth: '', maxHeight: 'none' });
   } else { // otherwise he sits in the floor on the right, and grows when he laughs
     D = { x: 17.05, y: 11, k: .72, tall }; const left = low && touch ? Math.max(ox + T, 176) : ox + T;
-    Object.assign(st, { left: left + 'px', right: 'auto', width: ox + 13.4 * T - left + 'px', top: oy + 11.08 * T + 'px', bottom: 'auto', maxHeight: 1.36 * T + 'px' });
+    Object.assign(st, { left: left + 'px', right: 'auto', width: ox + 13.4 * T - left + 'px', top: oy + 11.08 * T + 'px', bottom: 'auto', maxWidth: '', maxHeight: 1.36 * T + 'px' });
   }
   $('title').style.paddingTop = (tall ? floor + 14 : oy + 1.5 * T) + 'px'; $('title').classList.toggle('tall', tall);
 }
@@ -415,31 +449,38 @@ function guy(x, y, body, eye, o) {
 }
 const wallAt = (x, y) => (s.grid[Math.floor(y)] || [])[Math.floor(x)] === '#' || s.objs.some(o => ((o.k === 'block' && (!o.hid || o.seen)) || (o.k === 'paint' && !o.seen)) && x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h);
 function solids(c) {
-  for (let y = Math.max(0, Math.floor(cam)); y < Math.min(s.H, cam + 12); y++) for (let x = 0; x < 20; x++) if (s.grid[y][x] === '#') {
+  for (let y = Math.max(0, Math.floor(cam)); y < Math.min(s.H, cam + 12); y++) for (let x = E.b > 20 ? 1 : 0, n = 20 - x; x < n; x++) if (s.grid[y][x] === '#') {
     let n = 1; while (x + n < 20 && s.grid[y][x + n] === '#') n++;
     rect(x - .01, y - .01, n + .02, 1.03, c[2]); x += n - 1;
   }
   for (const o of s.objs) if (o.k === 'block' && (!o.hid || o.seen)) rect(o.x - .01, o.y - .01, o.w + .02, o.h + .02, o.hid ? c[3] : c[2]);
     else if (o.k === 'paint') { g.globalAlpha = o.seen ? .25 : 1; rect(o.x - .01, o.y - .01, o.w + .02, o.h + .02, c[2]); g.globalAlpha = 1; }
 }
-const camTo = () => s.H > 11 ? Math.max(0, Math.min(s.H - 11, s.p.y - 6)) : 0; // tall rooms follow the player up and down
+// On a phone the land and the sky run on past the walls, which are only two posts then. What is in the room stays between them.
+function wings(c) {
+  const L = E.a - 1, y = s.H - 2, w = 1 - L; rect(L, y, w, 4, c[2]); rect(19, y, w, 4, c[2]); if (rows === 10 && !sunk) { rect(.72, 0, .3, s.H, c[2]); rect(18.98, 0, .3, s.H, c[2]); } // walls, only where the room is much narrower than the screen
+  for (const o of s.objs) if (o.k === 'haz' && o.up) { rect(L, o.y + .5, w, o.h, c[2]); rect(19, o.y + .5, w, o.h, c[2]); } else if (o.k === 'haz' && o.skin !== 'drop' && !o.round && o.x + o.w > 1) rect(L, o.y, w, o.h, c[2]); // a mouth that is already inside has eaten what is behind it
+  g.beginPath(); g.rect(1, 0, 18, s.H + 2); g.clip();
+}
+const camTo = () => Math.max(0, Math.min(s.H - 11 + sunk, s.p.y - (s.H > 11 ? rows * .6 : 2.6))); // tall rooms follow the player up and down, others only when they get near the top of the screen
 function hills(c) {
   const sun = [15.5 - at.l * 1.2, 3 + at.l * 1.1];
   dot(...sun, 1.5, '#ffffff66'); dot(...sun, 1.1, '#fffc');
-  for (let i = 0; i < 3; i++) { const x = (i * 8 + clock * .25 * (1 + i * .3)) % 25 - 3, y = 2.3 + i * 1.1; g.fillStyle = '#ffffff50'; g.beginPath(); g.roundRect(x, y, 2.6, .5, .25); g.roundRect(x + .5, y - .35, 1.3, .6, .3); g.fill(); }
-  const ridge = (a, h, k, o) => { g.globalAlpha = o; g.fillStyle = c[1]; g.beginPath(); g.moveTo(0, 11); for (let x = 0; x <= 20; x += .5) g.lineTo(x, h + Math.sin(x * k + at.r * 2 + h) * a + Math.sin(x * k * 2.3) * .25); g.lineTo(20, 11); g.fill(); g.globalAlpha = 1; };
+  for (let i = 0; i < 3; i++) { const x = (i * 8 + clock * .25 * (1 + i * .3)) % (E.b - E.a + 5) + E.a - 3, y = 2.3 + i * 1.1; g.fillStyle = '#ffffff50'; g.beginPath(); g.roundRect(x, y, 2.6, .5, .25); g.roundRect(x + .5, y - .35, 1.3, .6, .3); g.fill(); }
+  const ridge = (a, h, k, o) => { g.globalAlpha = o; g.fillStyle = c[1]; g.beginPath(); g.moveTo(E.a - 1, 11); for (let x = Math.floor(E.a); x <= E.b + .5; x += .5) g.lineTo(x, h + Math.sin(x * k + at.r * 2 + h) * a + Math.sin(x * k * 2.3) * .25); g.lineTo(E.b + 1, 11); g.fill(); g.globalAlpha = 1; };
   ridge(1.3, 5.7, .55, .55);
   for (const [x, k, o] of [[4.2, .026, .5], [11.6, .036, .62]]) { // the room's landmark, faded into the hills so it never looks like a trap
     g.save(); g.translate(x, 7.9); g.scale(k, k); for (const [q, d] of markPaths[at.r]) { g.fillStyle = mix(c[1], tint(q, c), q === 'd' ? .34 : .2); g.globalAlpha = o; g.fill(d); } g.restore();
   }
   ridge(.7, 7.7, .8, 1);
-  g.globalAlpha = at.l * .14; rect(0, 0, 20, 11, c[2]); g.globalAlpha = 1;
+  g.globalAlpha = at.l * .14; rect(E.a, 0, E.b - E.a, 11, c[2]); g.globalAlpha = 1;
 }
+const onScreen = ([x, y]) => { if (run && run.mirror) x = 20 - x; y -= cam; return Math.cos(spin) < 0 ? [20 - x, 12 - y] : [x, y]; }; // where a place in the room is seen, in tiles
 function face(c) { // he glances at the trap you are about to walk into
   const p = s.p, up = s.objs.find(o => !o.gone && o.k !== 'mod' && ((o.on && o.trig < 0) || (['paint', 'button', 'bottle'].includes(o.k) && !o.seen && !s.pressed) || o.bite) && s.fled >= (o.st || 0) && Math.abs(o.x + (o.w || 1) / 2 - p.x) < 4.5);
-  const at2 = up && Math.sin(clock * 2.2) > -.3 ? [up.x + (up.w || 1) / 2, up.y] : [p.x, p.y], flat = v => { let x = run && run.mirror ? 20 - v[0] : v[0], y = v[1] - cam; if (Math.cos(spin) < 0) { x = 20 - x; y = 12 - y; } return [x - D.x, y - D.y]; };
-  const grow = 1 + laugh * (D.tall ? .1 : .7), k = D.k * grow, aim = flat(fell);
-  g.save(); g.translate(D.x + (D.tall ? 0 : laugh * .35), D.y + (D.tall ? 0 : 1.75 * (D.k - k)) + 1.75 * k * ouch * .45); g.scale(k * (1 + ouch * .25), k * (1 - ouch * .45));
+  const at2 = up && Math.sin(clock * 2.2) > -.3 ? [up.x + (up.w || 1) / 2, up.y] : [p.x, p.y], flat = v => { const [x, y] = onScreen(v); return [x - D.x, y - D.y]; };
+  const grow = 1 + laugh * (D.tall ? .1 : D.corner ? .25 : .7), k = D.k * grow, aim = flat(fell);
+  g.save(); g.translate(D.x + (D.tall ? 0 : D.corner ? 2.15 * (k - D.k) : laugh * .35), D.y + (hand && !D.corner ? sunk - cam : 0) + (D.tall ? 0 : D.corner ? 2.3 * (k - D.k) : 1.75 * (D.k - k)) + 1.75 * k * ouch * .45); g.scale(k * (1 + ouch * .25), k * (1 - ouch * .45));
   devil(g, c, { mood: s.stare && mode === 'play' ? ['shut', 'peek', 'stare'][s.look] : mood, face: grin, t: clock, look: flat(at2), aim: Math.atan2(aim[1], aim[0]), still: calm.matches });
   if (crack && laugh) { // your star, in his way: it hangs over him, then comes apart
     const f = 1 - crack, split = Math.max(0, f - .22) * 2.2, path = new Path2D(STAR); g.globalAlpha = Math.min(1, crack * 3);
@@ -451,7 +492,7 @@ function face(c) { // he glances at the trap you are about to walk into
 function portraits() {
   for (const e of document.querySelectorAll('canvas.imp')) {
     if (!e.offsetWidth) continue;
-    const n = Math.round(e.offsetWidth * dpr), h = Math.round(e.offsetHeight * dpr); if (e.width !== n || e.height !== h) { e.width = n; e.height = h; }
+    const n = Math.round(e.offsetWidth * dpr * U), h = Math.round(e.offsetHeight * dpr * U); if (e.width !== n || e.height !== h) { e.width = n; e.height = h; }
     const q = e.getContext('2d'), k = Math.min(n / 5, h / 4.4); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, n, h); q.setTransform(k, 0, 0, k, n / 2, h / 2 + .27 * k);
     devil(q, LOOKS[at.r], { mood: e.dataset.mood || 'idle', t: clock, look: [Math.sin(clock * .7), mode === 'map' ? -.8 : .5], still: calm.matches });
   }
@@ -480,18 +521,18 @@ function paintDance() {
   q.save(); q.translate(8.5, 9.05); q.scale(.42, .42); devil(q, c, { mood: 'sulk', t, look: [-1, -.6], still: soft }); q.restore(); g = main;
 }
 function paint() {
-  const c = LOOKS[at.r], p = s.p, k = T * dpr;
+  const c = LOOKS[at.r], p = s.p, k = T * dpr, whole = E.a ? [E.a, 1, E.b - E.a, 10] : [1, 1, 18, 10];
   g.setTransform(1, 0, 0, 1, 0, 0); rect(0, 0, cv.width, cv.height, c[2]);
   const q = calm.matches ? 0 : shake * .6;
   g.setTransform(k, 0, 0, k, Math.round((ox + (Math.random() - .5) * q * T) * dpr), Math.round((oy + (Math.random() - .5) * q * T) * dpr));
   g.save();
   if (run && run.mirror) { g.translate(20, 0); g.scale(-1, 1); }
   g.beginPath(); g.rect(V.x, V.y, V.w, V.h); g.clip();
-  if (Math.abs(spin) > .001) { const z = ROOMS[at.r].loops[at.l].view === 'tilt' ? .88 : 1; g.translate(10, 6); g.rotate(spin); g.scale(z, z); g.translate(-10, -6); g.beginPath(); g.rect(1, 1, 18, 10); g.clip(); }
-  const sky = g.createLinearGradient(0, 1, 0, 10); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); rect(0, 0, 20, 11, sky); hills(c);
-  if (s.wind && mode !== 'title') for (let i = 0; i < 16; i++) { const x = ((i * 3.7 + clock * s.wind * 3) % 23 + 23) % 23 - 2, y = 1.6 + i * 2.3 % 7.1; g.globalAlpha = .75; round(x, y, .7 + i % 4 * .4, .07, .03, '#fff'); g.globalAlpha = 1; }
-  g.save(); g.translate(0, -cam);
-  if (!s.wrap) { rect(1, s.H - 2, 18, 2, '#0003'); fangs(1, s.H - .65, 18, .65, true, 40); }
+  if (Math.abs(spin) > .001) { const z = ROOMS[at.r].loops[at.l].view === 'tilt' ? .88 : 1; g.translate(10, 6); g.rotate(spin); g.scale(z, z); g.translate(-10, -6); g.beginPath(); g.rect(...whole); g.clip(); }
+  const sky = g.createLinearGradient(0, 1, 0, 10); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); rect(E.a, 0, E.b - E.a, 11, sky); g.save(); g.translate(0, -sunk); hills(c); g.restore();
+  if (s.wind && mode !== 'title') for (let i = 0; i < 16; i++) { const n = E.b - E.a + 3, x = ((i * 3.7 + clock * s.wind * 3) % n + n) % n + E.a - 2, y = 1.6 + i * 2.3 % 7.1; g.globalAlpha = .75; round(x, y, .7 + i % 4 * .4, .07, .03, '#fff'); g.globalAlpha = 1; }
+  g.save(); g.translate(0, -cam); if (E.b > 20) wings(c);
+  if (!s.wrap) { rect(1, s.H - 2, 18, 2, '#0003'); fangs(1, Math.min(s.H, s.H - 10 + sunk + rows) - .65, 18, .65, true, 40); }
   if (mode !== 'title') for (const o of s.objs) if (o.k === 'fake' && !o.gone) door(o, c);
   door(s.door, c);
   const lock = ROOMS[at.r].loops[at.l].lock; if (lock && !s.hasKey && mode !== 'title') padlock(s.door, c);
@@ -528,15 +569,17 @@ function paint() {
   if (s.mods.flip || s.mods.flipjump) for (let i = 0; i < 3; i++) dot(p.x + .3 + Math.cos(clock * 5 + i * 2.1) * .5, p.y - .25 + Math.sin(clock * 5 + i * 2.1) * .14, .08, '#fff'); // dizzy
   for (const b of bits) if (b.paper) { g.save(); g.translate(b.x, b.y); g.rotate(b.paper + clock * 5); g.scale(1, Math.sin(clock * 9 + b.paper * 3)); rect(-b.r, -b.r * .7, b.r * 2, b.r * 1.4, b.c); g.restore(); } else dot(b.x, b.y, b.r, b.c);
   g.restore();
-  if (s.stare && s.look && mode === 'play') { g.strokeStyle = s.look === 2 ? '#d4002a' : '#fff'; g.lineWidth = s.look === 2 ? .5 : .2; g.strokeRect(V.x, V.y, V.w, V.h - 2); } // his eyes, felt from the corner of yours
-  if (swirl && !calm.matches) { g.globalAlpha = swirl * .25; rect(0, 0, 20, 11, '#fff'); g.globalAlpha = 1; }
+  if (s.stare && s.look && mode === 'play') { g.strokeStyle = s.look === 2 ? '#d4002a' : '#fff'; g.lineWidth = s.look === 2 ? .5 : .2; g.strokeRect(V.x, V.y, V.w, V.h - 2 - cam); } // his eyes, felt from the corner of yours
+  if (swirl && !calm.matches) { g.globalAlpha = swirl * .25; rect(E.a, 0, E.b - E.a, 11, '#fff'); g.globalAlpha = 1; }
   if (dim > .01) { // lights out: a small pool of light round the player, and a glow round the old you
-    const v = g.createRadialGradient(p.x + .3, p.y + .4, .8, p.x + .3, p.y + .4, 3.3); v.addColorStop(0, c[2] + '00'); v.addColorStop(1, c[2]); g.globalAlpha = dim; rect(-4, -4, 28, 20, v);
-    if (s.ghostAt) guy(s.ghostAt[0], s.ghostAt[1], '#fff', c[2], { walk: clock * 6, moving: 1, pupil: '#fff', face: 1 }); g.globalAlpha = 1;
+    const v = g.createRadialGradient(p.x + .3, p.y + .4 - cam, .8, p.x + .3, p.y + .4 - cam, 3.3); v.addColorStop(0, c[2] + '00'); v.addColorStop(1, c[2]); g.globalAlpha = dim; rect(-20, -4, 60, 20, v);
+    if (s.ghostAt) guy(s.ghostAt[0], s.ghostAt[1] - cam, '#fff', c[2], { walk: clock * 6, moving: 1, pupil: '#fff', face: 1 }); g.globalAlpha = 1;
   }
-  if (iris < 1) { g.fillStyle = c[2]; g.beginPath(); g.rect(-6, -6, 32, 24); g.arc(irisAt[0], irisAt[1] - cam, iris * iris * 26, 0, 7, true); g.fill(); }
-  if (Math.abs(spin) > .001) { g.strokeStyle = c[2]; g.lineWidth = .1; g.strokeRect(1, 1, 18, 10); } // hide the seam of a turned room
-  g.restore(); face(c);
+  if (iris < 1) { g.fillStyle = c[2]; g.beginPath(); g.rect(-20, -6, 60, 24); g.arc(irisAt[0], irisAt[1] - cam, iris * iris * 26, 7, 0, true); g.fill(); }
+  if (Math.abs(spin) > .001) { g.strokeStyle = c[2]; g.lineWidth = .1; g.strokeRect(...whole); } // hide the seam of a turned room
+  g.restore(); if (hand && !V.y) { g.setTransform(1, 0, 0, 1, 0, 0); const a = Math.round(ox * dpr), n = Math.round(20 * k), b = cv.width - a - n, y = Math.round(11 * k); if (a > 0) g.drawImage(cv, n, 0, a, y, 0, 0, a, y); if (b > 0) g.drawImage(cv, a, 0, b, y, a + n, 0, b, y); g.setTransform(k, 0, 0, k, a, Math.round(oy * dpr)); } // a room without edges goes on for ever: more of the same at both sides
+  face(c);
 }
-addEventListener('resize', () => { layout(); if (mode === 'map') { const a = auto; toMap(WorldMap.chosen); auto = a; } });
+addEventListener('resize', () => { layout(); // also fires when the page is zoomed or the phone is turned
+  if (mode === 'map') { const a = auto; toMap(WorldMap.chosen); auto = a; } });
 soundText(); begun() ? toMap() : toTitle(); requestAnimationFrame(frame);
