@@ -407,13 +407,13 @@ function layout() {
   V = mode !== 'title' && s && s.wrap ? { x: 0, y: 0, w: 20, h: 11 } : { x: 1, y: 1, w: 18, h: 10 }; // rooms without edges show their outermost tiles too
   T = Math.floor(Math.min(w / (V.w + .3), tall ? h * .5 / V.h : (h - top - 4) / (V.h + 1.5)) * dpr) / dpr; ox = px((w - 20 * T) / 2);
   if (hand) { // the room fills the width of the screen, and everything else is laid over it. What does not fit the height is looked up at when they climb
-    const l = cut('l'), r = cut('r'), b = cut('b'), seat = s && s.objs.some(o => o.k === 'anvil'), high = s && s.H === 11 && (s.q || s.objs.some(o => o.k === 'spikes' && o.dir === 'd')); // seat: rooms where something has to land on his head keep him in the floor. high: rooms with a twin upstairs or teeth in the ceiling show all of their height. b: the strip iPhones keep for swiping home
+    const l = cut('l'), r = cut('r'), b = cut('b'), seat = s && s.objs.some(o => o.k === 'anvil'), strip = Math.max(58 + b, h * .27), high = s && s.H === 11 && (s.q || s.objs.some(o => o.k === 'spikes' && o.dir === 'd')); // seat: rooms where something has to land on his head keep him in the floor. high: rooms with a twin upstairs or teeth in the ceiling show all of their height. b: the strip iPhones keep for swiping home. strip: the land under the floor, tall enough for thumbs to stay off the running
     const whole = !V.y || (mode !== 'title' && at && ROOMS[at.r].loops[at.l].view); // rooms that turn or have no edges have to be seen whole
-    T = Math.floor(Math.min(whole ? h / V.h : seat ? h / 9 : high ? Math.min(h / 9.25, (h - 58 - b) / 8) : h / 7, (w - l - r) / V.w) * dpr) / dpr; ox = px(l + (w - l - r - V.w * T) / 2 - V.x * T); oy = -V.y * T; // height to spare goes to the land, where the thumbs are
-    if (!whole) { rows = h / T; sunk = Math.max(0, 8 + (seat ? 2 : Math.max(1.25, (58 + b) / T)) - rows); }
-    const edge = Math.max(8, l), k = Math.min(h * .07, T * .72, Math.max(20, (ox + V.x * T - edge) / 4.4)), free = edge + (seat ? 128 : 4.3 * k * 1.25 + 14), land = h - oy - (9 - sunk) * T, pad = Math.min(96, land - 8 - b);
+    T = Math.floor(Math.min(whole ? h / V.h : seat ? h / 9 : (h - strip) / (high ? 8 : 6), (w - l - r) / V.w) * dpr) / dpr; ox = px(l + (w - l - r - V.w * T) / 2 - V.x * T); oy = -V.y * T; // height to spare goes to the land, where the thumbs are
+    if (!whole) { rows = h / T; sunk = Math.max(0, 8 + (seat ? 2 : strip / T) - rows); }
+    const edge = Math.max(8, l), k = Math.min(h * .07, T * .72, Math.max(20, (ox + V.x * T - edge) / 4.4)), free = edge + (seat ? 128 : 4.3 * k * 1.25 + 14), land = h - oy - (9 - sunk) * T, pad = Math.min(50, land - 8 - b);
     D = seat ? { x: 17.05, y: 11 - sunk, k: .72, tall } : { x: (edge + 2.15 * k - ox) / T, y: (4 + 2.3 * k - oy) / T, k: k / T, tall, corner: true };
-    const st = document.body.style; st.setProperty('--under', seat ? '0px' : 4.05 * k * 1.25 + 'px'); st.setProperty('--pad', pad + 'px'); st.setProperty('--lift', b + Math.min(24, (land - b - pad) / 2) + 'px');
+    const st = document.body.style; st.setProperty('--under', seat ? '0px' : 4.05 * k * 1.25 + 'px'); st.setProperty('--pad', pad + 'px'); st.setProperty('--lift', Math.max(b + 4, (land - pad) / 2) + 'px'); // the buttons sit in the middle of the land, with room round them
     if (!V.y) E = { a: 0, b: 20 }; else { const m = Math.max(10 + ox / T, (w - ox) / T - 10); V = { x: 10 - m, y: 1, w: 2 * m, h: 10 }; E = { a: 8 - m, b: 12 + m }; } // even on both sides, so that it can be mirrored and turned over, and a bit over so that a tilted room has no ends
     $('hud').classList.add('slim'); $('offer').classList.remove('under'); $('offer').style.top = ''; $('say').className = seat ? 'bubble' : 'bubble tail';
     Object.assign($('say').style, { left: free + 'px', right: 'auto', width: 'max-content', maxWidth: Math.min(430, w - r - 64 - free) + 'px', top: '10px', bottom: 'auto', maxHeight: 'none' });
@@ -554,7 +554,7 @@ function paint() {
   const sky = g.createLinearGradient(0, 1, 0, 10); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); rect(E.a, 0, E.b - E.a, 11, sky); g.save(); g.translate(0, -sunk); hills(c); g.restore();
   if (s.wind && mode !== 'title') for (let i = 0; i < 16; i++) { const n = E.b - E.a + 3, x = ((i * 3.7 + clock * s.wind * 3) % n + n) % n + E.a - 2, y = 1.6 + i * 2.3 % 7.1; g.globalAlpha = .75; round(x, y, .7 + i % 4 * .4, .07, .03, '#fff'); g.globalAlpha = 1; }
   g.save(); g.translate(0, -cam); if (E.b > 20) wings(c);
-  if (!s.wrap) { rect(1, s.H - 2, 18, 2, '#0003'); fangs(1, Math.min(s.H, s.H - 10 + sunk + rows) - .65, 18, .65, true, 40); }
+  if (!s.wrap) { rect(1, s.H - 2, 18, 2, '#0003'); fangs(1, Math.min(s.H, s.H - 10 + sunk + rows) - .65, 18, .65, true, 40); if (E.b > 20) rect(.99, s.H - .01, 18.02, 4, c[2]); }
   if (mode !== 'title') for (const o of s.objs) if (o.k === 'fake' && !o.gone) door(o, c);
   door(s.door, c);
   const lock = ROOMS[at.r].loops[at.l].lock; if (lock && !s.hasKey && mode !== 'title') padlock(s.door, c);
