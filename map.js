@@ -40,12 +40,24 @@ const Road = {
       ['still', 'Still here?', 'Beat a level after 12 deaths or more.', f.still, 1],
       ['again', 'One more time', 'Beat your own best on a level.', f.again, 1],
       ['hint', 'Never give up', 'Ask for the trick, then beat the level.', f.hint, 1],
-      ['daily5', 'Regular customer', "Get through five of today's doors, on 5 days.", save.days, 5],
-      ['daily20', 'Dedicated', "Get through five of today's doors, on 20 days.", save.days, 20],
+      ['daily5', 'Regular customer', "Finish today's door on 5 days.", save.days, 5],
+      ['daily20', 'Dedicated', "Finish today's door on 20 days.", save.days, 20],
       ['loop10', 'Endless trouble', 'Get through 10 doors in the forever loop.', save.best, 10],
-      ['loop20', 'Unstoppable', 'Get through 20 doors in the forever loop.', save.best, 20]
+      ['loop20', 'Unstoppable', 'Get through 20 doors in the forever loop.', save.best, 20],
+      ['pieces', 'Whole again', 'Find all five pieces of your front door.', Object.keys(save.pieces).length, 5]
     ].map(([id, name, how, n, of]) => ({ id, name, how, of, n: Math.min(n || 0, of), won: !!save.got[id] || n >= of }));
   },
+  // Today's door: five doors, one each from five of the first rooms, easy ones first, and one trick of the light that changes the picture but never the rules.
+  // Worked out from the date alone, so everybody gets the same. No anvils: they have to land on the devil, and he does not turn round with the room.
+  SOON: 10, MODS: ['mirror', 'dark', 'flip', 'tilt'],
+  daily(rooms, day) {
+    let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+    const n = Math.round((Date.parse(day) - Date.parse('2026-12-25')) / 864e5), pool = rooms.slice(0, Road.SOON).map((x, r) => ({ r, k: rnd(), l: x.loops.map((d, l) => ({ l, k: rnd(), no: d.objs.some(o => o.k === 'anvil') })).filter(d => !d.no).sort((a, b) => a.k - b.k)[0].l }));
+    return { n, mod: Road.MODS[(n % 4 + 4) % 4], doors: pool.sort((a, b) => a.k - b.k).slice(0, 5).sort((a, b) => a.r - b.r).map(({ r, l }) => ({ r, l })) };
+  },
+  until: save => Array.from({ length: Road.SOON }, (_, r) => r).filter(r => !save.past[r]).length, // rooms to go before today's door opens: nobody should meet a trap there for the first time
+  squares: ({ doors, deaths, over }) => deaths.map((n, i) => i < doors ? n ? '🟨' : '🟩' : over && i === doors ? '🟥' : '⬛').join(''),
   award(rooms, save) { const won = Road.trophies(rooms, save).filter(t => t.won && !save.got[t.id]); for (const t of won) save.got[t.id] = 1; return won; },
   open(rooms, save, r) {
     if (rooms[r].bonus) return Math.max(save.top || 0, Road.stars(save)) >= rooms[r].bonus;

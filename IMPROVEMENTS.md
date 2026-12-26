@@ -192,7 +192,7 @@ Steps 1 to 3 need no new rooms. Run `node test.js` after each.
 - Bonus rooms: three, at 30, 50 and 60 of 93 stars (the last was 70 until 2026-12-26) (`bonus` in `levels.js`).
   Beating the third, "The spare key", is the true ending.
 - Double or nothing: removed on 2026-12-26, see below. Stars can no longer be lost.
-- Today's door: 3 lives, one go a day, open after 6 doors like the forever loop.
+- Today's door: 3 lives, one go a day, open after the first 10 levels since 2026-12-26.
 
 ---
 
@@ -207,16 +207,23 @@ Cut down from a longer ChatGPT spec after checking it against the code.
    The bet became a free "Again for 3 stars". Skipped rooms are marked on the map.
    Save is version 6; the old save is kept under `one-more-door-before-6`.
    Deaths per mode (`save.by`) are counted from version 6 on: older ones cannot be split.
-2. **Trophies and stats (built 2026-12-26).** 16 trophies worked out from the save
-   (`Road.trophies`): the 15 of the spec, and three stars on all 28 levels of the road.
+2. **Trophies and stats (built 2026-12-26).** 17 trophies worked out from the save
+   (`Road.trophies`): the 15 of the spec, three stars on all 28 levels of the road, and the
+   five pieces of step 4.
    Trophy room and numbers are one page, opened from the map. A card at the top tells
    of a new trophy without stopping the game. A day counts for the daily trophies once
    five of its doors are done.
-3. **Daily door.** The same five doors for everybody, picked from the first 10 rooms
-   and open after those. Modifiers that only change the picture: mirror, dark,
-   upside down, tilt. Local midnight. Reloading must not use up the day's go.
-4. **Extras.** Five pieces of the front door, one in each breather room, kept even if
-   you die. The last five forever loop runs.
+3. **Daily door (built 2026-12-26).** `Road.daily` works it out from the date alone, so
+   everybody gets the same five doors: one each from five of the first 10 levels, easy
+   ones first, never one with an anvil. Open once those 10 are beaten or skipped
+   (`Road.SOON`). One trick of the light a day, in turn: back to front, lights out, upside
+   down, all at sea. They change the picture and never the rules, so test.js still
+   proves the doors. Written down after every door and death, so a reload costs nothing.
+   Resets at local midnight. The share text is five squares, like Wordle.
+4. **Extras (built 2026-12-26).** Five pieces of the front door, one in each quiet room
+   (`piece` in `levels.js`), kept even if you die on the spot. test.js proves each can be
+   reached. A 17th trophy for all five. The forever loop has lines at 5, 10, 15, 20, 30
+   and 50 doors and remembers the last five goes.
 
 Cut: weekly contract, forever loop ghost (its doors are random, so there is no run to
 race), a second secret ending, analytics, a new save layout and an event system.

@@ -11,10 +11,12 @@ function key(s) { // two states with the same key count as one, so everything th
 }
 // How far there is still to go, round the edges and by way of the key if need be.
 function far(s) {
+  const bit = s.objs.find(o => o.k === 'piece'); if (bit) return Math.hypot(bit.x + .2 - s.p.x, (bit.y - s.p.y) / 2);
   const b = s.twinDoor ? s.q : s.p, d = (a, c) => { let x = Math.abs(a.x - c.x); if (s.wrap) x = Math.min(x, 20 - x); return Math.hypot(x, (a.y - c.y) / (s.H > 11 ? .8 : 2)); }, k = s.lock && s.objs.find(o => o.k === 'key' || (o.k === 'anvil' && o.trig < 0));
   return k ? d(b, k) + d(k, s.door) : d(b, s.door);
 }
 function solve(room, loop, opt, cap = 250000, from = null, known = null) { // known: states already proven to lead to an ending; then any ending will do
+  const done = s => opt.piece ? s.objs.some(o => o.k === 'piece' && o.gone) : s.over === 'clear'; // a piece of the front door counts as soon as it is touched
   const root = from || Sim.create(room, loop, { ...opt, rec: false }), seen = new Set(), q = [];
   const push = (s, n) => { const f = Math.floor(n.depth * .6 + far(s)); (q[f] = q[f] || []).push(n); };
   push(root, { s: root, depth: 0 });
@@ -26,7 +28,7 @@ function solve(room, loop, opt, cap = 250000, from = null, known = null) { // kn
       for (let i = 0; i < HOLD && !s.over; i++) Sim.step(s, a);
       const m = { s, depth: n.depth + 1, a, from: n };
       if (known && (s.over || known.has(key(s)))) { for (let k = m.from; k; k = k.from) known.add(key(k.s)); return true; }
-      if (s.over === 'clear') { const acts = []; for (let k = m; k.a; k = k.from) acts.unshift(k.a); return acts; }
+      if (done(s)) { const acts = []; for (let k = m; k.a; k = k.from) acts.unshift(k.a); return acts; }
       if (s.over || m.depth > 130) continue;
       const k = key(s); if (seen.has(k)) continue; seen.add(k); push(s, m); f = Math.min(f, Math.floor(m.depth * .6));
     }
@@ -60,7 +62,7 @@ function stuck(room, loop, acts) {
 
 // The road: nobody runs out of places to go, and stars never stand in the way of the last room.
 {
-  const main = ROOMS.filter(r => !r.bonus).length, home = main - 1, fresh = () => ({ past: {}, stars: {}, lost: {}, won: {}, feats: {}, top: 0 }), list = s => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, s, r));
+  const main = ROOMS.filter(r => !r.bonus).length, home = main - 1, fresh = () => ({ past: {}, stars: {}, lost: {}, won: {}, feats: {}, pieces: {}, top: 0 }), list = s => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, s, r));
   assert(ROOMS.every((r, i) => !!r.bonus === i >= main), 'bonus rooms go last');
   assert.deepEqual(list(fresh()), [0, 1, 2]);
   let s = fresh(); s.past[0] = 1; assert.deepEqual(list(s), [0, 1, 2, 3]); // a win opens one more
@@ -84,12 +86,25 @@ function stuck(room, loop, acts) {
   assert.deepEqual(s.stars, { 0: 1, 1: 3 }); assert(!('bet' in s) && Road.open(ROOMS, s, main) && Road.skipped(ROOMS, s, 2));
   // Trophies: worked out from the save, given once, never taken back.
   const blank = () => ({ ...fresh(), low: {}, got: {}, feats: {}, best: 0, days: 0 }), names = list => list.map(t => t.id).sort(), go = (s, r, d, hint) => { for (const i of all(r)) s.won[i] = 1; s.past[r] = 1; Road.settle(ROOMS, s, r, d, hint); return names(Road.award(ROOMS, s)); };
-  s = blank(); assert.deepEqual(Road.award(ROOMS, s), []); assert.equal(Road.trophies(ROOMS, s).length, 16); assert.equal(new Set(names(Road.trophies(ROOMS, s))).size, 16);
+  s = blank(); assert.deepEqual(Road.award(ROOMS, s), []); assert.equal(Road.trophies(ROOMS, s).length, 17); assert.equal(new Set(names(Road.trophies(ROOMS, s))).size, 17);
   assert.deepEqual(go(s, 0, 11), ['first']); assert.deepEqual(go(s, 0, 11), []); // the same go again is no better
   assert.deepEqual(go(s, 0, 10), ['again']); assert.deepEqual(go(s, 1, 12), ['still']); assert.deepEqual(go(s, 1, 0), ['clean', 'climb']); assert.deepEqual(go(s, 2, 5, true), ['hint']);
   s.best = 20; s.days = 5; assert.deepEqual(names(Road.award(ROOMS, s)), ['daily5', 'loop10', 'loop20']); s.best = 0; assert(Road.trophies(ROOMS, s).find(t => t.id === 'loop20').won);
   s = blank(); s.won[d1] = s.won[d3] = 1; s.past[3] = 1; Road.settle(ROOMS, s, 3, null, true); assert.deepEqual(Road.award(ROOMS, s), []); // walked round a door: nothing for that
   s = blank(); for (let r = 0; r < main; r++) go(s, r, r === 5 ? 12 : 0); assert(!s.got.perfect && s.got.all); assert.deepEqual(go(s, 5, 0), ['again', 'climb', 'perfect']);
+}
+
+// Today's door: the same five for everybody whatever their save, all from the first rooms, and every one of those gets its turn.
+{
+  const met = new Set(), mods = new Set(), pool = ROOMS.slice(0, Road.SOON).flatMap((x, r) => x.loops.map((d, l) => d.objs.some(o => o.k === 'anvil') ? '' : r + '.' + l)).filter(Boolean);
+  for (let i = 0, before = ''; i < 200; i++) {
+    const day = new Date(Date.UTC(2026, 11, 26 + i)).toISOString().slice(0, 10), d = Road.daily(ROOMS, day), ids = d.doors.map(x => x.r + '.' + x.l);
+    assert.deepEqual(d, Road.daily(ROOMS, day)); assert.equal(d.n, i + 1); assert.equal(ids.length, 5); assert.notEqual(ids.join(), before); before = ids.join(); mods.add(d.mod);
+    d.doors.forEach((x, k) => { assert(pool.includes(ids[k])); assert(!k || x.r > d.doors[k - 1].r); met.add(ids[k]); });
+  }
+  assert.equal(met.size, pool.length); assert.equal(mods.size, 4);
+  const past = {}; for (let r = 0; r < Road.SOON; r++) { assert.equal(Road.until({ past }), Road.SOON - r); past[r] = 1; } assert.equal(Road.until({ past }), 0);
+  assert.equal(Road.squares({ doors: 2, deaths: [0, 1, 2, 0, 0], over: true }), '🟩🟨🟥⬛⬛'); assert.equal(Road.squares({ doors: 5, deaths: [0, 0, 0, 0, 2], over: true }), '🟩🟩🟩🟩🟨');
 }
 
 let bad = 0;
@@ -125,6 +140,7 @@ ROOMS.forEach((room, r) => {
     let n = 0;
     if (def.grudge) for (const at of Sim.spots(room, l)) { n++; if (!solve(room, l, { teeth: [at] })) fail(`${id} cannot be beaten with teeth at ${at}`); }
     const trapped = stuck(room, l, acts); if (trapped) fail(`${id} leaves you stuck at ${trapped}: no way to win, no way to die`);
+    if (room.piece && room.piece.l === l) for (const tight of [false, true]) if (!solve(room, l, { piece: true, tight })) fail(`${id}: nobody can get at the piece of the front door${tight ? ' with half a tile to spare' : ''}`);
     if (def.grudge && !n) fail(id + ' has nowhere for grudge teeth');
     console.log(`${id}: ${(s.t).toFixed(1)}s, ${n} grudge spots, naive player ${naive(room, l)}, ${note} (${Date.now() - t0}ms)`);
     prev = { acts, path: s.path };
