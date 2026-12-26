@@ -42,7 +42,8 @@ const MARKS = [
   [['d', 'M-30 0L-18-18H-6L-18 0ZM30 0L18-18H6L18 0ZM-8-98H8V-108H-8Z'], ['a', 'M-44-56A44 44 0 1 0 44-56 44 44 0 1 0-44-56Z'], ['w', 'M-34-56A34 34 0 1 0 34-56 34 34 0 1 0-34-56Z'], ['d', 'M-3.500-84H3.500V-52H-3.500Z']],
   [['a', 'M-28-88A28 28 0 1 0 28-88 28 28 0 1 0-28-88ZM-8-62H8V0H-8ZM8-22H28V-8H8ZM8-44H22V-32H8Z'], ['w', 'M-12-88A12 12 0 1 0 12-88 12 12 0 1 0-12-88Z']]];
 const tint = (k, c) => ({ d: c[2], a: c[3], w: '#ffffff', m: c[1] })[k];
-const markSvg = (r, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${MARKS[r].map(([t, d]) => `<path d="${d}" fill="${tint(t, LOOKS[r])}"/>`).join('')}</g>`;
+MARKS.push([['d', 'M-54 0V-10H54V0Z'], ['a', 'M-44-10V-52H44V-10Z'], ['w', 'M-44-66H44V-46L33-28 22-46 11-28 0-46-11-28-22-46-33-28-44-46Z'], ['d', 'M-4-66V-92H4V-66Z'], ['a', 'M0-116Q14-98 0-92-14-98 0-116Z']]); // the cake with teeth: no level has it, it is a trophy
+const markSvg = i => `<svg class="mark" viewBox="-66 -130 132 130" aria-hidden="true">${MARKS[i].map(([t, d]) => `<path class="${t}" d="${d}"/>`).join('')}</svg>`; // for the trophy room: coloured by the css
 const markPaths = MARKS.map(m => m.map(([t, d]) => [t, new Path2D(d)]));
 const GUY = c => `<svg viewBox="-24 -36 48 38" aria-hidden="true"><path fill="${c[2]}" d="M-9 0v-9h6v9zM3 0v-9h6v9zM-14-16v-8q0-11 11-11h6q11 0 11 11v8q0 11-11 11h-6q-11 0-11-11z"/><path fill="${c[3]}" d="M-14-20h28v5h-28zM-13-19q-6-4-11 1l3 5q4-4 8-2z"/><circle cx="1" cy="-26" r="4.6" fill="#fff"/><circle cx="9.500" cy="-26" r="4.600" fill="#fff"/><circle cx="2.500" cy="-25.500" r="2.200"/><circle cx="11" cy="-25.500" r="2.200"/></svg>`;
 

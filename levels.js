@@ -10,6 +10,7 @@
 // Q on the map = the twin; twinDoor = the twin has to walk in. tip = the answer, said out loud after 5 deaths in the first rooms and 8 later on. Every door needs one.
 // anvil = touch it (or press the button) and it lands on the devil, who is sitting on the key: it opens a locked door.
 // regrow = seconds after which a fallen step is back, for steps you cannot do without. hush = moves by d with every jump the player makes.
+// piece = a piece of the front door, hidden behind door l at a place (at); it is kept even if they die on the spot. icon is drawn on 24 by 24, tale is told in the trophy room.
 // bonus = how many stars open the room. Bonus rooms come after the last room of the main road, and beating the last of them is the true ending.
 // sound = the room's own band: heart (only a heartbeat), box (slow music box), climb (pitch goes up with you).
 // Columns 16 to 18 of the floor stay solid: the devil sits there. tale = what he says about the room on the map.
@@ -78,7 +79,9 @@ return [
         objs: [fake(13, 8, true), fake(18, 8, true), fake(9, 4, true)] }]
   },
   {
-    name: 'Tea break', tale: 'I am having my tea. Go on through. I am not even looking.', map: LOBBY,
+    name: 'Tea break', piece: { l: 0, at: [13.1, 10.1], name: 'The letter box', icon: 'M2 7h20v10H2zM5 10.500v3h14v-3z',
+      tale: 'There was a card in it. An invitation. It was not for me.' },
+    tale: 'I am having my tea. Go on through. I am not even looking.', map: LOBBY,
     loops: [
       { say: 'I am on my break. I left a door out for you. Two, even.', dead: ['It was a drawing of a door. On a drawing of a floor.', 'I was not even trying.'], tip: 'The first door is paint and the floor under it falls. Jump right over it.',
         objs: [teeth(6, 1), fake(13, 8, false), fall(12, 3, [12.1, 15.4])] },
@@ -126,7 +129,9 @@ return [
         flee: [{ on: [14.4, 19], to: [5, 8] }], objs: [mod([0, 19], { slip: true }), teeth(7, 1, [5, 9.2], { st: 1 })] }]
   },
   {
-    name: 'Lost property', tale: 'Bits left over from other rooms. And something heavy I should put away.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '#######......#######', '#######......#######'],
+    name: 'Lost property', piece: { l: 0, at: [16.6, 1.1], name: 'The knocker', icon: 'M12 2a3 3 0 0 1 2.400 4.800A8 8 0 1 1 9.600 6.800 3 3 0 0 1 12 2zM12 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+      tale: 'Nobody knocks at my place. I wanted to know what it sounds like.' },
+    tale: 'Bits left over from other rooms. And something heavy I should put away.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '#######......#######', '#######......#######'],
     loops: [
       { say: 'If you are upside down, then so are left and right. Fair is fair.', dead: ['You know the arrow. You know the swap. And yet.', 'Your ceiling left. Not your floor left.'], tip: 'On the ceiling left and right are swapped. Hold left to go right, and jump both sets of teeth.',
         objs: [{ k: 'pad', x: 5, y: 8, g: -1 }, mod([4, 13.4, 1, 4.5], { flip: true }), upper(8, 1), upper(11, 1, { y: .35, on: [9.4, 12], d: [0, .65], dur: .09 }), { k: 'pad', x: 14, y: 1, g: 1 }, mod([13.4, 19, 5, 9], { flip: false })] },
@@ -174,7 +179,9 @@ return [
         flee: [{ on: [14.4, 19, 16, 19], to: [2, 18] }], objs: [teeth(10, 1, [8.6, 12.4, 16, 19], { y: 19.1, st: 1 }), teeth(9, 2, null, { y: 6.45 }), fall(13, 3, [12.8, 16.4, 3, 5], { y: 5, h: 1, wait: .25 }), teeth(9, 1, null, { y: 14.45 }), teeth(13, 1, [10.6, 15.5, 16, 19], { y: 19.1 })] }]
   },
   {
-    name: 'Nap time', tale: 'Shh. I am having a lie down. Every jump you make shakes the ceiling.', map: LOBBY,
+    name: 'Nap time', piece: { l: 0, at: [1.3, 5.9], name: 'The bell', icon: 'M12 2a2 2 0 0 1 2 2.300A7 7 0 0 1 19 11v5l2 2v1H3v-1l2-2v-5a7 7 0 0 1 5-6.700A2 2 0 0 1 12 2zM9.500 20h5a2.500 2.500 0 0 1-5 0z',
+      tale: 'I rang it once and ran away. You came out and laughed. So I rang it again.' },
+    tale: 'Shh. I am having a lie down. Every jump you make shakes the ceiling.', map: LOBBY,
     loops: [
       { say: 'Quiet, please. The ceiling comes down a bit every time you jump.', dead: ['You woke me up for that?', 'So many jumps. So little ceiling.'], tip: 'Every jump lowers the ceiling. You only need four: teeth, hole, teeth, teeth.',
         objs: [hush(1.25), teeth(6, 1), teeth(12, 1), teeth(15, 1, [13.3, 16.4])] },
@@ -222,7 +229,9 @@ return [
         objs: [key(9, 8, { bite: true }), teeth(14, 1, [12.2, 15.4])] }]
   },
   {
-    name: 'Fresh air', tale: 'Have some of the good jumps. I am hiding the key better this time.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '#####..........#####', '#####..........#####'],
+    name: 'Fresh air', piece: { l: 0, at: [9.6, 1.8], name: 'The handle', icon: 'M5 3h6v18H5zM11 9h9a2 2 0 0 1 0 4h-9z',
+      tale: 'I only tried it to see. It was open. At yours it is always open.' },
+    tale: 'Have some of the good jumps. I am hiding the key better this time.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', '#####..........#####', '#####..........#####'],
     loops: [
       { say: 'All the jumps, and the wind behind you. Have a nice flight.', dead: ['You had wings and everything.', 'I even gave you wind.'], tip: 'Tap jump again and again to flap across. Stay under the ceiling teeth.',
         objs: [mod([0, 19], { air: 99, wind: 2.2 }), upper(9, 2)] },
@@ -270,7 +279,9 @@ return [
         objs: [fake(17, 8, true), teeth(6, 1), teeth(9, 1, null, { y: 4.45 })] }]
   },
   {
-    name: 'Day off', tale: 'Last rest before the end. I tidied up. All my heavy things are on one shelf.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+    name: 'Day off', piece: { l: 0, at: [13.6, 5], name: 'The number', icon: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM10 7v2h1.500v6H10v2h5v-2h-1.500V7z',
+      tale: 'I have hundreds of doors. Nobody has ever gone looking for one of them.' },
+    tale: 'Last rest before the end. I tidied up. All my heavy things are on one shelf.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
     loops: [
       { say: 'I pumped the castle back up. Outdoors. In a storm.', dead: ['Bounced away. Like litter.', 'Fun has weather in it.'], tip: 'The wind blows you back and then stops. Bounce low while it blows, high when it stops.',
         objs: [mod([0, 19], { bounce: true, wind: -5, gust: 2 }), teeth(6, 1), teeth(12, 1)] },
@@ -326,7 +337,7 @@ return [
         objs: [mouth([3, 19], { dur: 3.7 }), mod([0, 19], { wind: 2.4 }), teeth(5, 1), fall(8, 4, [6.4, 12]), teeth(13, 1, [11.4, 14.2]), teeth(16, 1, [14.2, 17])] }]
   },
   {
-    name: 'The spare key', bonus: 70, sound: 'box', tale: 'No. Not that one. That is the key to YOUR door. I need that.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+    name: 'The spare key', bonus: 60, sound: 'box', tale: 'No. Not that one. That is the key to YOUR door. I need that.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
     loops: [
       { say: 'You want the key? The key does not want you.', dead: ['It bites back when I train it.', 'It ran. You did not run enough.'], tip: 'The key runs to the start, then over the middle. The floor there goes when you take it.', lock: true,
         objs: [teeth(6, 1), key(10, 8, { flee: [{ on: [7.6, 13], to: [2, 8] }, { on: [1, 4.8], to: [10, 6] }] }), fall(9, 3, null, { key: true, dur: .7 }), teeth(14, 1, [12.4, 15.6], { key: true })] },

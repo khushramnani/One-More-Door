@@ -6,7 +6,7 @@
 <meta name="claude:search" content="A troll platformer game. You run and jump to a door while the level, which has a face, cheats: floors fall, teeth pop up, doors run away, controls swap. Each door throws you back into the same level, which has learned how you play. Flat bright rooms cut into a dark living wall. Also called a rage game or trap platformer, in the spirit of Level Devil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root { color-scheme: dark; --u: 1; --cut-l: env(safe-area-inset-left, 0px); --cut-r: env(safe-area-inset-right, 0px); --cut-t: env(safe-area-inset-top, 0px); --cut-b: env(safe-area-inset-bottom, 0px); touch-action: pan-x pan-y; --g:#10313f; --b:#45cdc4; --a:#ff4d6d; --top: max(8px, var(--cut-t)); --low: max(16px, var(--cut-b)); --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); }
   * { box-sizing: border-box; min-width: 0; }
@@ -16,23 +16,23 @@
   [hidden] { display: none !important; }
   #hud, .sheet > div, #world { zoom: var(--u); } /* --u: over 1 in huge or zoomed-out windows, under 1 in tiny or zoomed-in ones, set in layout() */
   h1, h2, #level, #deaths b { font-family: "Lilita One", "Arial Black", sans-serif; font-weight: 400; line-height: 1; margin: 0; }
-  button { font: 800 17px/1.2 Nunito, "Trebuchet MS", sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; background: #fff; color: var(--g); cursor: pointer; }
-  button.main { background: var(--a); color: #1c0716; font: 400 24px/1 "Lilita One", "Arial Black", sans-serif; min-height: 60px; }
+  button { font: 400 17px/1.2 "Lilita One", "Arial Black", sans-serif; min-height: 48px; padding: 10px 22px; border: 0; border-radius: 14px; background: #fff; color: var(--g); cursor: pointer; }
+  button.main { background: var(--a); color: #1c0716; font: 400 21px/1 "Lilita One", "Arial Black", sans-serif; min-height: 60px; }
   #onward, #go { background-image: linear-gradient(#ffffff80, #ffffff80); background-repeat: no-repeat; background-size: calc(var(--p, 0) * 100%) 100%; }
   button.quiet { background: #ffffff24; color: #fff; }
   button:active { transform: scale(.96); } button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   #hud { position: fixed; top: var(--top); left: var(--side); right: var(--side); display: flex; align-items: center; gap: 14px; pointer-events: none; }
-  #level { font-size: 21px; flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; } #deaths { font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 12px; } #deaths b { font-size: 21px; }
+  #level em { font-style: normal; opacity: .75; margin-left: 4px; } .slim #level em { display: none; } @media (max-width: 760px) { #level em { display: none; } } #level { font-size: 21px; flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; } #deaths { font-variant-numeric: tabular-nums; white-space: nowrap; display: flex; gap: 12px; } #deaths b { font-size: 21px; }
   .pips { display: inline-flex; gap: 5px; } .pips i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; opacity: .55; } .pips .past { background: #fff; } .pips .now { background: var(--a); border-color: var(--a); opacity: 1; }
   .slim#hud { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: start; } .slim #pause { grid-area: 1 / 2 / 3 / 3; } .slim #retry { grid-area: 3 / 2; } .slim #level, .slim #deaths { justify-self: start; background: var(--g); border-radius: 8px; padding: 3px 6px; margin-left: -6px; } .slim #level { flex-direction: column; align-items: start; gap: 6px; } .slim #deaths { font-size: 15px; flex-direction: column; gap: 2px; }
-  @media (max-width: 600px) { #hud:not(.slim) { gap: 10px; } #hud:not(.slim) #level { flex-direction: column; align-items: start; gap: 5px; } #hud:not(.slim) #deaths { flex-direction: column; gap: 0; text-align: right; line-height: 1.15; font-size: 15px; } #hud:not(.slim) #deaths b { font-size: 18px; } }
+  @media (max-width: 600px) { #hud:not(.slim) { gap: 10px; } #hud:not(.slim) #level { flex-direction: column; align-items: start; gap: 5px; } #hud:not(.slim) #deaths { flex-direction: column; gap: 0; text-align: right; line-height: 1.15; font-size: 15px; } #hud:not(.slim) #deaths b { font-size: 17px; } }
   #pause, #retry { pointer-events: auto; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
   #say { position: fixed; pointer-events: none; display: flex; align-items: center; text-wrap: balance; line-height: 1.2; }
   #say:empty { display: none; }
   #say.beside { justify-content: flex-end; font-size: clamp(calc(14px * var(--u)), 3.1vmin, calc(30px * var(--u))); } #say.above { justify-content: center; text-align: center; font-size: clamp(16px, 4.6vw, calc(24px * var(--u))); }
   /* .hand: a phone held sideways. The devil sits top left with the counters under him, and talks in a bubble over the sky. */
   #say.bubble { text-wrap: pretty; background: #fff; color: var(--g); border-radius: 14px; padding: 7px 13px; font-size: clamp(14px, 4.2vh, 17px); } #say.bubble.tail::before { content: ''; position: absolute; left: -9px; top: 13px; border: solid transparent; border-width: 6px 10px 6px 0; border-right-color: #fff; }
-  .hand #hud { display: block; left: max(10px, var(--cut-l)); right: max(10px, var(--cut-r)); top: 6px; padding-top: var(--under, 0px); } .hand #level, .hand #deaths { width: max-content; margin-left: 0; background: color-mix(in srgb, var(--g) 62%, transparent); } .hand #deaths { margin-top: 3px; } .hand #level { font-size: 18px; gap: 4px; } .hand #deaths span + span { display: none; }
+  .hand #hud { display: block; left: max(10px, var(--cut-l)); right: max(10px, var(--cut-r)); top: 6px; padding-top: var(--under, 0px); } .hand #level, .hand #deaths { width: max-content; margin-left: 0; background: color-mix(in srgb, var(--g) 62%, transparent); } .hand #deaths { margin-top: 3px; } .hand #level { font-size: 17px; gap: 4px; } .hand #deaths span + span { display: none; }
   .hand #pause, .hand #retry, .hand #offer { position: absolute; right: 0; top: 0; } .hand #pause, .hand #retry { background: color-mix(in srgb, var(--g) 50%, transparent); } .hand #retry { top: 50px; } .hand #offer { top: 100px; margin: 0; max-width: 76px; }
   @media (min-height: 700px) { #pad, #jump { height: 140px !important; } #jump { width: 136px !important; } }
   #pad, #jump { position: fixed; bottom: var(--low); height: 92px; border-radius: 24px; background: #ffffff1c; touch-action: none; display: flex; align-items: center; }
@@ -45,58 +45,73 @@
   #title { background: none; place-items: start center; pointer-events: none; } #title > div { width: 100%; justify-items: center; } #title button { pointer-events: auto; }
   h1 { font-size: clamp(36px, 11vmin, 92px); color: var(--g); } .tall h1 { color: #fff; font-size: clamp(44px, 13vw, 92px); } #title .main { min-width: 190px; } #plot { color: var(--g); font-size: clamp(16px, 2.6vmin, 22px); text-wrap: balance; } .tall #plot { color: #fff; } #title .quiet { background: var(--g); }
   .tall .quiet { background: #ffffff24 !important; }
-  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; } .pair button { padding: 10px 6px; }
+  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 12px; } .pair button { padding: 10px 6px; } .pair svg { width: 17px; vertical-align: -3px; fill: var(--a); } .pair .line { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; margin-right: 7px; }
   canvas.imp { position: static; display: block; width: 190px; height: 150px; margin: 0 auto -6px; }
   #world { position: fixed; inset: 0; } #map { position: absolute; inset: 0; isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: #ff5d6c; } #land { position: relative; padding: 0; }
   #scene { position: absolute; left: 0; width: 100%; display: block; }
-  #land h3 { position: absolute; z-index: 31; margin: 0; max-width: 36%; font: 400 clamp(20px, 5vw, 32px)/1 "Lilita One", "Arial Black", sans-serif; text-wrap: balance; }
+  #land h3 { position: absolute; z-index: 31; margin: 0; translate: 0 -50%; pointer-events: none; font: 400 clamp(21px, 5vw, 32px)/1 "Lilita One", "Arial Black", sans-serif; text-wrap: balance; }
   .node { position: absolute; z-index: 32; transform: translate(-50%, -50%); padding: 0; background: var(--k); color: var(--c); border: 6px solid var(--c); font: 400 28px/1 "Lilita One", "Arial Black", sans-serif; }
   .gate { width: 66px; height: 84px; border-radius: 33px 33px 8px 8px; } .stone { width: 28px; height: 28px; min-height: 0; border-width: 5px; border-radius: 50%; } .stone::after { content: ''; position: absolute; inset: -13px; border-radius: 50%; }
   .node:disabled { cursor: default; color: #ffffff90; } .node:active { transform: translate(-50%, -50%) scale(.94); } .node.now { box-shadow: 0 0 0 6px #fff; }
-  .stars { padding: 1px 7px 5px; border-radius: 14px; position: absolute; z-index: 33; transform: translateX(-50%); display: flex; pointer-events: none; } .stars svg { width: 20px; fill: #ffffff40; } .stars .on { fill: #fff; } .stars svg:nth-child(2) { margin-top: 4px; }
+  .stars { padding: 1px 7px 5px; border-radius: 14px; position: absolute; z-index: 33; transform: translateX(-50%); display: flex; pointer-events: none; } .stars svg { width: 20px; fill: #ffffff78; } .stars .on { fill: #fff; } .stars svg:nth-child(2) { margin-top: 4px; }
   .actor { position: absolute; left: 0; top: 0; z-index: 40; width: 120px; height: 120px; pointer-events: none; will-change: transform; } #runner { z-index: 39; }
   .node.now::before { content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 5px solid #fff; animation: ping 1.4s ease-out infinite; pointer-events: none; } @keyframes ping { from { opacity: .9; } to { transform: scale(1.55); opacity: 0; } }
   .gate:not(.now) { animation: sway 3s ease-in-out infinite; } @keyframes sway { 50% { rotate: 3deg; translate: 0 -4px; } }
   .icons { display: flex; gap: 12px; justify-content: center; } #corner { position: absolute; z-index: 5; top: var(--top); left: var(--side); gap: 8px; }
   .round { position: relative; width: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #ffffff24; } #corner .round { background: var(--g); } .round svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .round.off svg { opacity: .45; } .round.off::after { content: ''; position: absolute; width: 30px; height: 3px; border-radius: 2px; background: #fff; rotate: -45deg; }
-  #shelf { position: absolute; z-index: 5; top: var(--top); right: var(--side); display: grid; justify-items: end; gap: 8px; pointer-events: none; } #shelf > * { background: var(--g); color: #fff; } #shelf button { pointer-events: auto; }
-  #total { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 24px; font: 400 21px/1 "Lilita One", "Arial Black", sans-serif; } #total svg { width: 24px; fill: var(--a); }
-  .chip { min-height: 44px; padding: 6px 16px; border-radius: 22px; font-size: 15px; line-height: 1.15; text-align: right; } .chip small { display: block; font-size: 12px; opacity: .85; } .chip.shut { opacity: .8; } .chip svg { width: 13px; fill: #fff; vertical-align: -1px; margin-right: 4px; }
+  #shelf { position: absolute; z-index: 5; top: var(--top); right: var(--side); display: grid; justify-items: end; gap: 8px; pointer-events: none; } #shelf > :not(.two), .two > * { background: var(--g); color: #fff; } .two { display: flex; gap: 8px; } .round.shut svg { opacity: .55; }
+  .badge { position: absolute; right: -5px; bottom: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: grid; place-items: center; background: #fff; color: var(--g); font: 400 13px/1 "Lilita One", "Arial Black", sans-serif; } .badge:empty { display: none; } .badge svg { width: 13px !important; opacity: 1 !important; fill: var(--g) !important; stroke: none !important; } #shelf button { pointer-events: auto; }
+  #total { margin: 0; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 24px; font: 400 21px/1 "Lilita One", "Arial Black", sans-serif; } #total svg { width: 24px; fill: var(--a); } #total { overflow: hidden; background-image: linear-gradient(#ffffff2e, #ffffff2e); background-repeat: no-repeat; background-size: calc(var(--p, 0) * 100%) 100%; }
+  .chip { min-height: 44px; padding: 6px 16px; border-radius: 22px; font-size: 15px; line-height: 1.15; text-align: right; } .chip small, #total small { display: block; font: 600 13px/1.15 Nunito, "Trebuchet MS", sans-serif; } .chip.shut { opacity: .8; } .chip svg { width: 13px; fill: #fff; vertical-align: -1px; margin-right: 4px; }
   .gate.shut { filter: saturate(.55); } .stars b { font-size: 15px; line-height: 20px; margin-left: 2px; } .shut + .stars svg { fill: #fff; margin: 1px 0 0; }
   .gate.fresh { animation: unlock .7s .9s cubic-bezier(.3, 1.8, .5, 1) both; } @keyframes unlock { from { scale: .5; rotate: -14deg; } to { scale: 1; rotate: 0deg; } }
-  .hold { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .hold svg { width: 17px; fill: #ffffff38; overflow: visible; } .hold .on { fill: var(--a); } .hold .snap { fill: var(--a); animation: snap .9s ease-in forwards; } @keyframes snap { 20% { transform: scale(1.7) rotate(-14deg); opacity: 1; } to { transform: translateY(34px) rotate(80deg) scale(.6); opacity: 0; } }
+  .hold { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .hold svg { width: 17px; fill: #ffffff78; overflow: visible; } .hold .on { fill: var(--a); } .hold .snap { fill: var(--a); animation: snap .9s ease-in forwards; } @keyframes snap { 20% { transform: scale(1.7) rotate(-14deg); opacity: 1; } to { transform: translateY(34px) rotate(80deg) scale(.6); opacity: 0; } }
   .hold b { font: 400 16px/1 "Lilita One", "Arial Black", sans-serif; } .row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
-  .big { display: flex; justify-content: center; gap: 8px; } .big svg { width: 46px; fill: #ffffff2e; } .big .on { fill: var(--a); animation: land .45s cubic-bezier(.3, 1.8, .5, 1) both; } .big svg:nth-child(2) { margin-top: -8px; animation-delay: .18s; } .big svg:nth-child(3) { animation-delay: .36s; } @keyframes land { from { scale: 0; rotate: -60deg; } }
+  .big { display: flex; justify-content: center; gap: 8px; } .big svg { width: 46px; fill: #ffffff78; } .big .kept { fill: var(--a); opacity: .45; } .big .on { fill: var(--a); animation: land .45s cubic-bezier(.3, 1.8, .5, 1) both; } .big svg:nth-child(2) { margin-top: -8px; animation-delay: .18s; } .big svg:nth-child(3) { animation-delay: .36s; } @keyframes land { from { scale: 0; rotate: -60deg; } }
   #offer { pointer-events: auto; min-height: 44px; padding: 6px 14px; font-size: 15px; background: var(--a); color: #1c0716; animation: nudge 2.4s ease-in-out infinite; } @keyframes nudge { 8%, 24% { rotate: -3deg; } 16% { rotate: 3deg; } 32% { rotate: 0deg; } }
-  .slim #offer { grid-area: 3 / 1; justify-self: start; max-width: 84px; padding: 6px 8px; font-size: 14px; margin-left: -6px; } .under#offer { position: fixed; left: 50%; translate: -50% 0; }
+  .slim #offer { grid-area: 3 / 1; justify-self: start; max-width: 84px; padding: 6px 8px; font-size: 15px; margin-left: -6px; } .under#offer { position: fixed; left: 50%; translate: -50% 0; }
   #menu { background: color-mix(in srgb, var(--g) 74%, transparent); } @media (orientation: portrait) { #menu { background: linear-gradient(color-mix(in srgb, var(--g) 45%, transparent) 22%, color-mix(in srgb, var(--g) 93%, transparent) 40%); } }
   #go:disabled { background: #ffffff24; color: #fff; cursor: default; }
   #panel { position: absolute; z-index: 5; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 720px); display: flex; align-items: center; gap: 12px; padding: 12px var(--side) calc(var(--low) - 2px); background: var(--g); border-radius: 24px 24px 0 0; }
-  #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 14px; opacity: .85; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
-  @media (max-width: 480px) and (orientation: portrait) { #panel { gap: 8px; padding-top: 8px; border-radius: 18px 18px 0 0; font-size: 15px; } #goal { font-size: 12px; margin-top: 2px !important; } #go { min-height: 46px; padding: 8px 18px; font-size: 19px; } #panel .imp { width: 72px; height: 63px; margin-top: -26px; } #dance { width: min(100%, 36vh) !important; } }
+  #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 15px; font-weight: 600; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
+  @media (max-width: 480px) and (orientation: portrait) { #panel { gap: 8px; padding-top: 8px; border-radius: 18px 18px 0 0; font-size: 15px; } #goal { font-size: 13px; margin-top: 2px !important; } #go { min-height: 46px; padding: 8px 18px; } #panel .imp { width: 72px; height: 63px; margin-top: -26px; } #dance { width: min(100%, 36vh) !important; } }
   @media (prefers-reduced-motion: reduce) { .node.now::before, .gate:not(.now), .gate.fresh, .hold .snap, .big .on, #offer { animation: none; } .hold .snap { opacity: 0; } }
-  #won > div { width: min(100%, 420px); } #dance { width: min(100%, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #share:disabled { opacity: .6; cursor: default; }
+  #won > div { width: min(100%, 420px); } #dance { width: min(100%, 43vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #wonNote { font-size: 15px; font-weight: 600; line-height: 1.3; margin: 0; } #wonNote:empty { display: none; } #share:disabled { opacity: .6; cursor: default; }
   @media (max-height: 560px) and (orientation: landscape) { #won > div { width: min(100%, 700px); grid-template-columns: auto 1fr; align-items: center; gap: 24px; } #dance { width: min(44vw, 82vh); } }
   @media (max-height: 560px) and (orientation: landscape) { /* too short for one column */
     #menu > div { width: min(100%, 600px); grid-template-columns: auto 1fr; column-gap: 24px; align-items: center; } #menu .imp { grid-row: 1 / span 5; }
-    #end > div { width: min(100%, 640px); grid-template-columns: 1fr 1fr auto; gap: 8px; } #end > div > * { grid-column: 1 / 3; } #end #copy { grid-column: 1; } #end #home { grid-column: 2; } #end dl { grid-column: 3; grid-row: 1 / span 7; margin-left: 24px; align-self: center; font-size: 15px; line-height: 1.3; gap: 2px 16px; } #end dl:empty { display: none; } #end .imp { width: 96px; height: 76px; } #end h2 { font-size: 32px; } #end button { min-height: 44px; padding: 10px; }
+    #end > div { width: min(100%, 640px); grid-template-columns: 1fr 1fr auto; gap: 8px; } #end > div > * { grid-column: 1 / 3; } #end dl { grid-column: 3; grid-row: 1 / span 7; margin-left: 24px; align-self: center; font-size: 15px; line-height: 1.3; gap: 2px 16px; } #end dl:empty { display: none; } #end .imp { width: 96px; height: 76px; } #end h2 { font-size: 32px; } #end button { min-height: 44px; padding: 10px; }
   }
   @media (max-height: 345px) { .sheet > div { gap: 8px; } .sheet h2 { font-size: 30px; } .sheet .main { min-height: 50px; }
     #end .imp { display: none; } #end dl { font-size: 14px; line-height: 1.3; gap: 0 14px; } #menu .imp { grid-row: 1 / span 4; } #menu .icons { grid-column: 1; grid-row: 5; } #menu .pair { grid-column: 2; grid-row: 4 / span 2; align-self: center; } }
   /* on a phone held sideways the map stays the biggest thing on the map, and the cards leave air around them */
-  .hand #panel { width: max-content; max-width: min(560px, 100% - 2 * var(--side)); gap: 10px; padding: 5px 12px max(5px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; font-size: 14px; } .hand #goal { font-size: 12px; margin-top: 1px !important; } .hand #go { min-height: 44px; padding: 6px 20px; font-size: 18px; } .hand #panel .imp { width: 64px; height: 56px; margin-top: -20px; }
-  .hand #corner .round { width: 44px; min-height: 44px; } .hand #shelf { display: flex; flex-direction: row-reverse; align-items: start; gap: 6px; } .hand #total { min-height: 44px; padding: 0 12px; font-size: 18px; } .hand #total svg { width: 20px; } .hand .chip { padding: 4px 12px; font-size: 13px; } .hand .chip small { font-size: 11px; }
-  .hand #won > div { width: min(100%, 62vh + 360px); gap: 20px; } .hand #dance { width: min(36vw, 62vh); border-radius: 18px; } .hand #won section { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .hand #won section > * { flex: 1 1 100%; } .hand #won section > #bet, .hand #won section > #share { flex: 1 1 40%; font-size: 14px; padding: 6px 10px; }
-  .hand #won button { min-height: 44px; } .hand #won .main { font-size: 19px; padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; }
+  .hand #panel { width: max-content; max-width: min(560px, 100% - 2 * var(--side)); gap: 10px; padding: 5px 12px max(5px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; font-size: 14px; } .hand #goal { font-size: 13px; margin-top: 1px !important; } .hand #go { min-height: 44px; padding: 6px 20px; font-size: 17px; } .hand #panel .imp { width: 64px; height: 56px; margin-top: -20px; }
+  .hand #corner .round { width: 44px; min-height: 44px; } .hand #shelf { display: flex; flex-flow: row-reverse wrap; align-items: start; gap: 6px; left: calc(var(--side) + 104px); } .hand #total { min-height: 44px; padding: 0 12px; font-size: 17px; } .hand #total svg { width: 20px; } .hand .chip { padding: 4px 12px; }
+  .hand #won > div { width: min(100%, 62vh + 360px); gap: 20px; } .hand #dance { width: min(36vw, 62vh); border-radius: 18px; } .hand #won section { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .hand #won section > * { flex: 1 1 100%; }
+  .hand #won button { min-height: 44px; } .hand #won .main { padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; } .hand #wonNote { font-size: 13px; }
   #turn { animation: late .2s .35s backwards; } @keyframes late { from { opacity: 0; } } /* where the screen can be turned for them, this never gets seen */
   #turn svg { width: 92px; margin: 0 auto; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; animation: tip 2.4s ease-in-out infinite; } @keyframes tip { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: 90deg; } } @media (prefers-reduced-motion: reduce) { #turn svg { animation: none; rotate: 90deg; } }
+  /* The trophy room is a room like the others: bright, cut into the dark wall, with planks to stand things on. */
+  #cups { place-items: start center; background: var(--g); } #cups > div { width: min(100%, 860px); } #cups ul { list-style: none; margin: 0; padding: 0; } #cupBack { position: sticky; top: 0; z-index: 3; place-self: start; height: 48px; margin-bottom: -60px; background: color-mix(in srgb, var(--g) 80%, #fff); } #cups h2 { min-height: 48px; align-content: center; }
+  .mark .d, #front .d { fill: var(--g); } .mark .a, #front .a { fill: var(--a); } .mark .w { fill: #fff; } .mark .m { fill: var(--h); }
+  #case { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 28px; padding: 14px 28px 0 0; background: linear-gradient(var(--b), var(--h)); border-bottom: 12px solid color-mix(in srgb, var(--g) 70%, #000); }
+  #case button { min-height: 0; padding: 0; background: none; border-radius: 10px; display: grid; place-items: end center; } #case button:focus-visible { outline-color: var(--g); outline-offset: -3px; }
+  #cupList { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); grid-auto-rows: 92px; padding: 0; background: repeating-linear-gradient(transparent 0 84px, var(--g) 84px 92px); } #cupList button { width: 100%; height: 84px; } #cupList svg { width: 68px; display: block; transition: translate .2s cubic-bezier(.2, .8, .3, 1); } #cupList b { font: 400 52px/1.1 "Lilita One", "Arial Black", sans-serif; }
+  #cupList button:not(.won) path { fill: var(--g); } #cupList button:not(.won) > * { opacity: .65; } #cupList [aria-pressed=true] > * { translate: 0 -7px; opacity: 1 !important; }
+  #front { position: relative; width: 150px; } #front > svg { display: block; width: 100%; } #bitList button { position: absolute; width: 46px; height: 46px; translate: -50% -50%; place-items: center; } #bitList svg { width: 34px; overflow: visible; fill: var(--g); opacity: .6; } #bitList .won svg { fill: #fff; stroke: var(--g); stroke-width: 1.8; stroke-linejoin: round; opacity: 1; } #bitList [aria-pressed=true] svg { scale: 1.25; opacity: 1; }
+  .bit0 { left: 50%; top: 74%; } .bit1 { left: 50%; top: 47%; } .bit2 { left: 24%; top: 56%; } .bit3 { left: 78%; top: 60%; } .bit4 { left: 50%; top: 22%; }
+  #plate { position: sticky; bottom: calc(-1 * var(--low)); z-index: 2; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 16px max(8px, var(--cut-b)); margin-top: -12px; text-align: left; background: var(--g); } #plate .imp { width: 92px; height: 80px; margin: -22px 0 0 -4px; flex: none; } #cupName { font: 400 21px/1.15 "Lilita One", "Arial Black", sans-serif; } #cupHow { font-size: 15px; font-weight: 600; line-height: 1.3; margin-top: 3px !important; }
+  #numName { margin-top: 12px !important; } #numbers { display: grid; gap: 14px; width: min(100%, 520px); justify-self: center; } #numbers li { display: grid; grid-template-columns: 52px 1fr auto; gap: 5px 14px; align-items: end; text-align: left; } #numbers svg { width: 52px; grid-row: 1 / 3; background: linear-gradient(var(--b), var(--h)); border-radius: 12px; padding: 6px 6px 0; } #numbers b { font: 400 21px/1 "Lilita One", "Arial Black", sans-serif; } #numbers i { grid-column: 2 / 4; height: 12px; border-radius: 6px; background: var(--a); }
+  @media (max-width: 560px) { #case { grid-template-columns: 1fr; padding: 10px 0 0; } #front { justify-self: center; margin-top: 18px; width: 132px; } } .hand #case { padding-top: 8px; } .hand #plate { min-height: 56px; padding: 5px 12px max(5px, var(--cut-b)); } .hand #plate .imp { width: 64px; height: 56px; margin-top: -14px; }
+  .sq { display: inline-block; width: 26px; height: 26px; margin: 2px 3px; border-radius: 7px; }
+  #toast { position: fixed; z-index: 60; top: var(--top); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 2 * var(--side)); padding: 8px 18px 8px 12px; border-radius: 18px; background: #fff; color: #1c0716; pointer-events: none; font-size: 15px; line-height: 1.2; font-weight: 600; box-shadow: 0 6px 20px #0005; animation: drop .4s cubic-bezier(.3, 1.6, .5, 1); } #toast svg { width: 38px; flex: none; fill: #e0a100; } #toast .mark { width: 50px; padding: 4px 4px 0; border-radius: 10px; background: linear-gradient(var(--b), var(--h)); } #toast b { display: block; font: 400 21px/1.1 "Lilita One", "Arial Black", sans-serif; } #toast.low { top: auto; bottom: 6px; padding: 5px 14px 5px 8px; font-size: 13px; } #toast.low b { font-size: 17px; } @keyframes drop { from { transform: translateY(-120%); } } @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Game"></canvas>
-<div id="hud"><div id="level"></div><div id="deaths"></div><button id="offer" hidden></button><button id="retry" class="quiet" aria-label="Start this door again"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 13a7.500 7.500 0 1 1-2.200-6.300L20 9.300M20 3.500v5.800h-5.800"/></svg></button><button id="pause" class="quiet" aria-label="Pause"><svg width="18" height="18" fill="#fff"><rect x="2" width="5" height="18" rx="2"/><rect x="11" width="5" height="18" rx="2"/></svg></button></div>
+<div id="hud"><div id="level"></div><div id="deaths"></div><button id="offer" title="H" hidden></button><button id="retry" class="quiet" aria-label="Start this door again" title="Start again (R)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 13a7.500 7.500 0 1 1-2.200-6.300L20 9.300M20 3.500v5.800h-5.800"/></svg></button><button id="pause" class="quiet" aria-label="Pause" title="Pause (P)"><svg width="18" height="18" fill="#fff"><rect x="2" width="5" height="18" rx="2"/><rect x="11" width="5" height="18" rx="2"/></svg></button></div>
 <div id="say" aria-live="polite"></div>
 <div id="pad" hidden><i><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></i></div>
 <div id="jump" hidden><svg viewBox="0 0 24 24"><path d="M3 17h18L12 4z"/></svg></div>
@@ -109,34 +124,48 @@
 <div id="world" hidden>
   <div id="map"><div id="land"></div></div>
   <div id="corner" class="icons"></div>
-  <div id="shelf"><p id="total"></p><button id="today" class="chip"></button><button id="forever" class="chip"></button></div>
+  <div id="shelf"><p id="total"></p><button id="today" class="chip"></button><div class="two"><button id="forever" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12C10 8.500 8.500 7.500 6.500 7.500a4.500 4.500 0 0 0 0 9C8.500 16.500 10 15.500 12 12s3.500-4.500 5.500-4.500a4.500 4.500 0 0 1 0 9C15.500 16.500 14 15.500 12 12z"/></svg><span class="badge"></span></button><button id="toCups" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500v1A4 4 0 0 0 7.500 11M17 6h3.500v1a4 4 0 0 1-4 4M12 15v4.500M8 20h8"/></svg><span class="badge"></span></button></div></div>
   <div id="panel"><canvas class="imp"></canvas><div><p id="tale"></p><p id="goal"></p></div><button id="go" class="main">Play</button></div>
 </div>
 <div id="menu" class="sheet" hidden><div>
   <canvas class="imp"></canvas><h2>Giving up?</h2><p id="menuSay"></p>
   <button id="resume" class="main">Keep going</button>
-  <div class="pair"><button id="hint" class="quiet">Tell me the trick</button><button id="skip" class="quiet">Skip</button></div>
+  <div class="pair"><button id="hint" class="quiet">The trick?</button><button id="skip" class="quiet">Skip</button></div>
   <div class="icons"><button id="toMap" class="round" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M9 3.500L3 6v15l6-2.500 6 2.500 6-2.500v-15L15 6zM9 3.500v15M15 6v15"/></svg></button></div>
 </div></div>
 <div id="won" class="sheet" hidden><div>
   <canvas id="dance" width="720" height="720" role="img" aria-label="Your little guy dancing"></canvas>
-  <section><div id="wonStars" class="big" role="img"></div><p id="wonSay"></p>
+  <section><div id="wonStars" class="big" role="img"></div><p id="wonSay"></p><p id="wonNote"></p>
   <button id="onward" class="main"></button>
-  <button id="bet" class="quiet"></button>
-  <button id="share"></button></section>
+  <div class="pair"><button id="better" class="quiet"></button><button id="share" class="quiet"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></svg><span>Share</span></button></div></section>
 </div></div>
 <div id="end" class="sheet" hidden><div>
   <canvas class="imp" data-mood="laugh"></canvas><p id="endTop"></p><h2 id="endName"></h2><p id="endWhy"></p><dl id="endList"></dl>
   <button id="again" class="main"></button>
-  <button id="copy">Share my result</button>
-  <button id="home" class="quiet">Map</button>
+  <div class="pair"><button id="copy" class="quiet"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"/></svg><span>Share</span></button><button id="home" class="quiet">Map</button></div>
 </div></div>
+<div id="cups" class="sheet" hidden><div>
+  <button id="cupBack" class="round" aria-label="Map" title="Map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.500L3 6v15l6-2.500 6 2.500 6-2.500v-15L15 6zM9 3.500v15M15 6v15"/></svg></button><h2>Trophy room</h2>
+  <div id="case"><ul id="cupList"></ul><div id="front"><svg viewBox="0 0 120 190" aria-hidden="true"><path class="d" d="M0 190V60a60 60 0 0 1 120 0v130z"/><path class="a" d="M12 190V60a48 48 0 0 1 96 0v130z"/><path fill="#0002" d="M12 190V60a48 48 0 0 1 24-41.600V190z"/></svg><div id="bitList"></div></div></div>
+  <div id="plate"><canvas class="imp"></canvas><div role="status"><p id="cupName"></p><p id="cupHow"></p></div></div>
+  <h2 id="numName"></h2><p id="numSay"></p>
+  <ul id="numbers"></ul>
+</div></div>
+<div id="toast" role="status" hidden></div>
 <div id="turn" class="sheet" hidden><div>
   <canvas class="imp"></canvas><h2>Turn your phone</h2><p>I need more room to be horrible.</p>
   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.800h2"/></svg>
   <button id="sideways" class="main">Turn it for me</button>
-  <button id="upright" class="quiet">Play it like this anyway</button>
+  <button id="upright" class="quiet">Stay upright</button>
 </div></div>
+<script>
+  // Counting what players do, with PostHog. The key is a public one. No key, or any other address than the real one: nothing is loaded and nothing is sent.
+  const HOG = 'phc_nifsrRLKPKnoxTAa3zWDNvrnp5E8Tga6Zw7YT2dbG4SM', HOG_AT = 'https://us.i.posthog.com'; // for a project in Europe: https://eu.i.posthog.com
+  if (HOG && location.hostname === 'one-more-door.vercel.app') {
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+    posthog.init(HOG, { api_host: HOG_AT, defaults: '2026-08-30', persistence: 'localStorage', person_profiles: 'identified_only', capture_pageview: true, capture_pageleave: false, autocapture: false, rageclick: false, disable_session_recording: true, enable_heatmaps: false, capture_dead_clicks: false, capture_performance: false, capture_exceptions: false, disable_surveys: true, advanced_disable_flags: true }); // one page view and the events of track() in game.js, nothing else. No cookies: a random number in localStorage tells one player from another
+  }
+</script>
 <script src="sim.js"></script>
 <script src="levels.js"></script>
 <script src="audio.js"></script>

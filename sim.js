@@ -7,7 +7,7 @@ const Sim = (() => {
   const WARN = .12; // his eyes are open this long before moving gets you
 
   // opt.teeth: [[col,row]] spots the player likes to land on. opt.ghost: path of the last run.
-  // opt.impatient: standing still gets something dropped on you. opt.tight: test only, a player whose jumps fall half a tile short.
+  // opt.impatient: standing still gets something dropped on you. opt.piece: the piece of the front door that is hidden in this room is still there. opt.tight: test only, a player whose jumps fall half a tile short.
   function create(room, loop, opt = {}) {
     const def = room.loops[loop], map = def.map || room.map;
     const s = { t: 0, go: 0, grid: map.map(r => [...r]), H: map.length, objs: [], ev: [], over: null, cause: null,
@@ -26,6 +26,7 @@ const Sim = (() => {
     if (def.door) s.door = { x: def.door[0], y: def.door[1] };
     if (def.start) s.p = body(def.start[0], def.start[1], 1);
     s.start = { x: s.p.x, y: s.p.y };
+    if (opt.piece && room.piece && room.piece.l === loop) add(s, { k: 'piece', x: room.piece.at[0], y: room.piece.at[1] });
     const spots = opt.teeth || [], button = def.grudge === 'button' && spots[0];
     for (const o of def.objs || []) add(s, button && o.k === 'button' ? { ...o, x: button[0], y: button[1] - 1, grudge: true } : o);
     if (!button) for (const [x, y] of spots) add(s, { k: 'spikes', x, y: y + .1, w: 1, h: .55, d: [0, -.65], dur: .1, on: [x - 1.7, x + 2.7, y - 5, y + 1], grudge: true });
@@ -183,6 +184,7 @@ const Sim = (() => {
         if (o.k === 'button' && !s.pressed && over(b, o.x + .1, o.y + .75, .8, .25)) { s.pressed = true; s.ev.push({ k: 'press', o }); }
         if (o.k === 'bottle' && over(b, o.x + .25, o.y + .3, .5, .7)) { o.gone = true; resize(s, b, o.size); }
         if (o.k === 'paint' && !o.seen && over(b, o.x + .15, o.y + .15, o.w - .3, o.h - .3)) { o.seen = true; s.ev.push({ k: 'reveal' }); }
+        if (o.k === 'piece' && over(b, o.x + .1, o.y + .1, .8, .8)) { o.gone = true; s.ev.push({ k: 'piece', o }); }
         if (o.k === 'key') {
           const was = scamper(s, o, (o.flee || [])[o.n || 0]); if (was === 'ran') o.n = (o.n || 0) + 1;
           if (!was && over(b, o.x + .1, o.y + .1, .8, .8)) { if (o.bite) return end('key'); o.gone = true; s.hasKey = true; s.lock = false; s.ev.push({ k: 'key' }); }

@@ -1,10 +1,79 @@
 // What is open, and what the stars are worth. Rules only, so test.js can check them.
-// save.past = rooms beaten or skipped, save.top = the most stars ever held: losing a bet never closes a bonus room again.
+// save.past = rooms beaten or skipped, save.won = doors beaten, save.low = fewest deaths in a whole go at a room.
+// save.top = the most stars held back when a bet could lose them: a bonus room that was open stays open.
 const Road = {
   AHEAD: 3, // rooms open past the furthest one beaten or skipped
-  earned: deaths => deaths < 4 ? 3 : deaths < 12 ? 2 : 1,
+  most: (stars, doors) => stars === 3 ? doors : stars === 2 ? doors * 4 - 1 : Infinity, // deaths allowed for that many stars, in one go at the whole room
+  earned: (deaths, doors) => [3, 2, 1].find(k => deaths <= Road.most(k, doors)),
   stars: save => Object.values(save.stars).reduce((a, b) => a + b, 0),
-  stake: deaths => Math.max(5, Math.ceil(deaths / 2)), // double or nothing: again, with fewer deaths than this
+  finished(rooms, save, r) { const from = rooms.slice(0, r).reduce((n, x) => n + x.loops.length, 0); return rooms[r].loops.every((_, l) => save.won[from + l]); },
+  skipped: (rooms, save, r) => !!save.past[r] && !Road.finished(rooms, save, r),
+  // The end of a room. deaths = null when it was not played from its first door to its last: that never earns more than the one star for having beaten every door.
+  settle(rooms, save, r, deaths, hinted) {
+    const had = save.stars[r] || 0, low = save.low[r], got = deaths !== null ? Road.earned(deaths, rooms[r].loops.length) : !had && Road.finished(rooms, save, r) ? 1 : 0;
+    if (got > had) save.stars[r] = got;
+    if (Road.finished(rooms, save, r)) { // deeds a save does not show afterwards
+      const did = { climb: had === 1 && got === 3, again: (had && got > had) || (deaths !== null && deaths < low), still: deaths > 11, hint: hinted };
+      for (const k in did) if (did[k]) save.feats[k] = 1;
+    }
+    if (deaths !== null) save.low[r] = Math.min(low ?? deaths, deaths);
+    return { got, had, low, d: deaths };
+  },
+  upgrade(rooms, save) { // to version 6: no more bets, and every room that was beaten has a star
+    delete save.bet; save.stars = { ...save.stars };
+    rooms.forEach((_, r) => { if (!save.stars[r] && Road.finished(rooms, save, r)) save.stars[r] = 1; });
+    return save;
+  },
+  // Trophies are worked out from the save, so there is nothing to keep in step. save.got = the ones already given: those stay.
+  trophies(rooms, save) {
+    const count = f => rooms.filter((x, r) => f(x, r)).length, main = count(x => !x.bonus), beaten = count((x, r) => !x.bonus && Road.finished(rooms, save, r)), f = save.feats;
+    return [
+      ['first', 'First step', 'Beat a level.', beaten, 1],
+      ['some', 'Getting somewhere', 'Beat 5 levels.', beaten, 5],
+      ['more', 'House explorer', 'Beat 15 levels.', beaten, 15],
+      ['all', 'The long way out', 'Beat every level on the road.', beaten, main],
+      ['clean', 'Untouched', 'Beat a level without dying.', count((_, r) => save.low[r] === 0), 1],
+      ['threes', 'Perfectionist', 'Get three stars on 10 levels.', count((_, r) => save.stars[r] === 3), 10],
+      ['stars', 'Star collector', 'Have 50 stars.', Road.stars(save), 50],
+      ['climb', 'No more mistakes', 'Take a level from one star to three.', f.climb, 1],
+      ['perfect', 'Nothing left to break', 'Get three stars on every level on the road.', count((x, r) => !x.bonus && save.stars[r] === 3), main],
+      ['still', 'Still here?', 'Beat a level after 12 deaths or more.', f.still, 1, 'secret'],
+      ['again', 'One more time', 'Beat your own best on a level.', f.again, 1],
+      ['hint', 'Never give up', 'Ask for the trick, then beat the level.', f.hint, 1, 'secret'],
+      ['daily5', 'Regular customer', "Finish today's door on 5 days.", save.days, 5],
+      ['daily20', 'Dedicated', "Finish today's door on 20 days.", save.days, 20],
+      ['loop10', 'Endless trouble', 'Get through 10 doors in the forever loop.', save.best, 10],
+      ['loop20', 'Unstoppable', 'Get through 20 doors in the forever loop.', save.best, 20],
+      ['pieces', 'Whole again', 'Find all five pieces of your front door.', Object.keys(save.pieces).length, 5],
+      ['cake', 'A cake with teeth', 'Die 100 times.', save.deaths, 100, 'secret'],
+      ['chew', 'Chew toy', 'Get bitten 25 times.', save.causes.teeth, 25],
+      ['floor', 'Floor truster', 'Fall down 25 holes.', save.causes.pit, 25],
+      ['self', 'Own worst enemy', 'Get killed by yourself 5 times.', save.causes.self, 5, 'secret'],
+      ['week', 'Creature of habit', "Come to today's door 7 days in a row.", save.streak.n, 7]
+    ].map(([id, name, how, n, of, secret]) => { const won = !!save.got[id] || n >= of; return { id, name, how, of, n: Math.min(n || 0, of), won, hid: !!secret && !won }; });
+  },
+  // Today's door: five doors, one each from five of the first rooms, easy ones first, and one trick of the light that changes the picture but never the rules.
+  // Worked out from the date alone, so everybody gets the same. No anvils: they have to land on the devil, and he does not turn round with the room.
+  SOON: 6, MODS: ['mirror', 'dark', 'flip', 'tilt'],
+  light: n => Road.MODS[(n % 4 + 4) % 4], // the trick of the light on day n
+  daily(rooms, day) {
+    let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+    const n = Math.round((Date.parse(day) - Date.parse('2026-12-25')) / 864e5), pool = rooms.slice(0, Road.SOON).map((x, r) => ({ r, k: rnd(), l: x.loops.map((d, l) => ({ l, k: rnd(), no: d.objs.some(o => o.k === 'anvil') })).filter(d => !d.no).sort((a, b) => a.k - b.k)[0].l }));
+    return { n, mod: Road.light(n), doors: pool.sort((a, b) => a.k - b.k).slice(0, 5).sort((a, b) => a.r - b.r).map(({ r, l }) => ({ r, l })) };
+  },
+  // Days running at today's door. Turning up counts, winning does not, and one missed day is forgiven: the spare comes back with every full week.
+  gap: (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5), // whole days, NaN when there is no first day
+  running(save, day) { const { n, day: was, spare } = save.streak, gap = Road.gap(was, day); return gap === 0 || gap === 1 || (gap === 2 && spare) ? n : 0; },
+  turnUp(save, day) {
+    const old = save.streak, gap = Road.gap(old.day, day), kept = Road.running(save, day), n = kept + 1, forgiven = !!kept && gap === 2;
+    if (gap === 0) return { n: old.n, forgiven: false, lost: 0 };
+    save.streak = { n, day, spare: !kept || n % 7 === 0 || (old.spare && !forgiven) };
+    return { n, forgiven, lost: !kept && old.n > 2 ? old.n : 0 };
+  },
+  until: save => Array.from({ length: Road.SOON }, (_, r) => r).filter(r => !save.past[r]).length, // rooms to go before today's door opens: nobody should meet a trap there for the first time
+  squares: ({ doors, deaths, over }) => deaths.map((n, i) => i < doors ? n ? '🟨' : '🟩' : over && i === doors ? '🟥' : '⬛').join(''),
+  award(rooms, save) { const won = Road.trophies(rooms, save).filter(t => t.won && !save.got[t.id]); for (const t of won) save.got[t.id] = 1; return won; },
   open(rooms, save, r) {
     if (rooms[r].bonus) return Math.max(save.top || 0, Road.stars(save)) >= rooms[r].bonus;
     const main = rooms.map((_, i) => i).filter(i => !rooms[i].bonus), home = main[main.length - 1];
@@ -19,6 +88,7 @@ const Road = {
 };
 if (typeof module !== 'undefined') module.exports = Road;
 const STAR = 'M12 2l3 6.5 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z', starSvg = (on, cls = '') => `<svg viewBox="0 0 24 24" class="${on ? 'on' : ''} ${cls}" aria-hidden="true"><path d="${STAR}"/></svg>`;
+const SKIPPED = '<svg viewBox="0 0 24 24" class="on" aria-hidden="true"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V7a5 5 0 0 1 10 0v3h1.500v11h-13V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z"/></svg>';
 // The map: a road through every room, bottom to top, chasing the stolen door. The scenery is one canvas that travels
 // with the scroll and is painted again every frame; the doors on the road are real buttons on top of it.
@@ -95,22 +165,22 @@ const WorldMap = (() => {
     ROOMS.forEach((room, r) => {
       const h = tall[r] + (r ? 0 : 130), c = LOOKS[r], base = bottom - (r ? 0 : 130);
       room.loops.forEach((_, l) => { const i = nodes.length; nodes.push({ r, l, x: W / 2 + sin(i * .82 + .5) * amp, y: base - FOOT - (l ? HEAD - 40 + (l - 1) * STEP + 12 : 50) }); });
-      const n = nodes[nodes.length - room.loops.length], left = n.x > W / 2, side = nodes[nodes.length - 1].x > W / 2 ? 'left' : 'right', k = W < 600 ? .9 : 1.3;
+      const n = nodes[nodes.length - room.loops.length], left = n.x > W / 2, k = W < 600 ? .9 : 1.3;
       const marks = [[left ? max(70, W * .2) : min(W - 70, W * .8), base - 118, k]]; if (W > 760) marks.push([left ? W * .93 : W * .07, bottom - 60 - h * .26, .9], [left ? W * .82 : W * .18, bottom - 60 - h * .1, .6]);
       rooms.push({ r, c, top: bottom - h, bottom, h, marks, peek: left ? W * .74 : W * .26 });
-      html += `<h3 style="top:${bottom - h + 58}px;${side}:max(18px,${W / 2 - 360}px);text-align:${side};color:${parseInt(c[0].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`;
+      html += `<h3 style="top:${n.y + 6}px;${left ? 'right' : 'left'}:${(left ? W - n.x : n.x) + 54}px;max-width:${min(260, (left ? n.x : W - n.x) - 66)}px;text-align:${left ? 'right' : 'left'};color:${parseInt(c[1].slice(3, 5), 16) < 90 ? '#fff' : c[2]}">${room.name}</h3>`; // beside its door, on the side with more room: the buttons in the corner never cover it there
       bottom -= h;
     });
     line = new Path2D(nodes.map((n, i) => { if (!i) return `M${n.x} ${n.y}`; const p = nodes[i - 1], my = (p.y + n.y) / 2; return `C${p.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`; }).join(''));
     html += nodes.map((n, i) => {
       const c = LOOKS[n.r], ok = open(i, save), stars = save.stars[n.r] || 0, shut = !ok && !n.l, extra = ROOMS[n.r].bonus; // a locked room keeps its name and can be looked at
-      return `<button class="node ${n.l ? 'stone' : 'gate'} ${shut ? 'shut' : ''} ${!n.l && fresh.includes(n.r) ? 'fresh' : ''}" data-i="${i}" ${ok || shut ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}, door ${n.l + 1} of ${ROOMS[n.r].loops.length}${ok ? '' : ', locked'}">${n.l ? '' : extra ? '+' + (n.r - home) : n.r + 1}</button>`
-        + (n.l ? '' : `<span class="stars" style="left:${n.x}px;top:${n.y + 34}px;background:${c[2]}" aria-hidden="true">${shut ? extra ? `${starSvg(1)}<b>${extra}</b>` : LOCK : [1, 2, 3].map(k => starSvg(stars >= k)).join('')}</span>`);
+      return `<button class="node ${n.l ? 'stone' : 'gate'} ${shut ? 'shut' : ''} ${!n.l && fresh.includes(n.r) ? 'fresh' : ''}" data-i="${i}" ${ok || shut ? '' : 'disabled'} style="left:${n.x}px;top:${n.y}px;--c:${c[2]};--k:${ok ? c[3] : mix(c[1], c[2], .45)}" aria-label="${ROOMS[n.r].name}, door ${n.l + 1} of ${ROOMS[n.r].loops.length}${ok ? !n.l && Road.skipped(ROOMS, save, n.r) ? ', skipped' : '' : ', locked'}">${n.l ? '' : extra ? '+' + (n.r - home) : n.r + 1}</button>`
+        + (n.l ? '' : `<span class="stars" style="left:${n.x}px;top:${n.y + 34}px;background:${c[2]}" aria-hidden="true">${shut ? extra ? `${starSvg(1)}<b>${extra}</b>` : LOCK : Road.skipped(ROOMS, save, n.r) ? SKIPPED : [1, 2, 3].map(k => starSvg(stars >= k)).join('')}</span>`);
     }).join('') + '<canvas class="actor" id="runner" aria-hidden="true"></canvas><canvas class="actor" id="me" aria-hidden="true"></canvas>';
     box.style.height = H + 'px'; box.innerHTML = html; sky = $('scene'); skyTop = -1e9; puffs = []; wild = {};
     for (const id of ['me', 'runner']) $(id).width = $(id).height = 240;
     box.onclick = e => {
-      const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) onPeek(nodes[+b.dataset.i].r); else if (!b.disabled) go(+b.dataset.i); return; }
+      const b = e.target.closest('.node'); if (b) { if (b.classList.contains('shut')) { mark(+b.dataset.i); onPeek(nodes[+b.dataset.i].r); } else if (!b.disabled) go(+b.dataset.i); return; }
       const o = box.getBoundingClientRect(), x = (e.clientX - o.left) / U, y = (e.clientY - o.top) / U; // poke the scenery
       for (const a of rooms) for (const [mx, my, k] of a.marks) if (abs(x - mx) < 65 * k && y < my + 15 && y > my - 125 * k) { wild[a.r] = clock; Sound.play(pick(['spring', 'boing', 'mod', 'poof', 'size'])); $('tale').textContent = pick(['Hands off my things.', 'Do that again. I dare you.', 'That was expensive.', 'It bites, you know.', 'Stop poking my world.']); return; }
     };
