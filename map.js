@@ -37,15 +37,20 @@ const Road = {
       ['stars', 'Star collector', 'Have 50 stars.', Road.stars(save), 50],
       ['climb', 'No more mistakes', 'Take a level from one star to three.', f.climb, 1],
       ['perfect', 'Nothing left to break', 'Get three stars on every level on the road.', count((x, r) => !x.bonus && save.stars[r] === 3), main],
-      ['still', 'Still here?', 'Beat a level after 12 deaths or more.', f.still, 1],
+      ['still', 'Still here?', 'Beat a level after 12 deaths or more.', f.still, 1, 'secret'],
       ['again', 'One more time', 'Beat your own best on a level.', f.again, 1],
-      ['hint', 'Never give up', 'Ask for the trick, then beat the level.', f.hint, 1],
+      ['hint', 'Never give up', 'Ask for the trick, then beat the level.', f.hint, 1, 'secret'],
       ['daily5', 'Regular customer', "Finish today's door on 5 days.", save.days, 5],
       ['daily20', 'Dedicated', "Finish today's door on 20 days.", save.days, 20],
       ['loop10', 'Endless trouble', 'Get through 10 doors in the forever loop.', save.best, 10],
       ['loop20', 'Unstoppable', 'Get through 20 doors in the forever loop.', save.best, 20],
-      ['pieces', 'Whole again', 'Find all five pieces of your front door.', Object.keys(save.pieces).length, 5]
-    ].map(([id, name, how, n, of]) => ({ id, name, how, of, n: Math.min(n || 0, of), won: !!save.got[id] || n >= of }));
+      ['pieces', 'Whole again', 'Find all five pieces of your front door.', Object.keys(save.pieces).length, 5],
+      ['cake', 'A cake with teeth', 'Die 100 times.', save.deaths, 100, 'secret'],
+      ['chew', 'Chew toy', 'Get bitten 25 times.', save.causes.teeth, 25],
+      ['floor', 'Floor truster', 'Fall down 25 holes.', save.causes.pit, 25],
+      ['self', 'Own worst enemy', 'Get killed by yourself 5 times.', save.causes.self, 5, 'secret'],
+      ['week', 'Creature of habit', "Come to today's door 7 days in a row.", save.streak.n, 7]
+    ].map(([id, name, how, n, of, secret]) => { const won = !!save.got[id] || n >= of; return { id, name, how, of, n: Math.min(n || 0, of), won, hid: !!secret && !won }; });
   },
   // Today's door: five doors, one each from five of the first rooms, easy ones first, and one trick of the light that changes the picture but never the rules.
   // Worked out from the date alone, so everybody gets the same. No anvils: they have to land on the devil, and he does not turn round with the room.

@@ -119,7 +119,7 @@ function died(cause) {
     : save.deaths % 50 === 0 ? `Death number ${save.deaths}. I baked a cake. It has teeth.`
     : !run && tries % 7 === 0 ? `That is ${tries} tries on this one. Watch my eyes.` : tries > def.dead.length && Math.random() < .6 ? jeer(cause) : def.dead[(tries - 1) % def.dead.length];
   if (!price && !told && line === lastSay && def.dead.length > 1) line = pick(def.dead.filter(d => d !== line));
-  say(line); if (price) Sound.play('snap'); else if (save.deaths % 3 === 0) Sound.play('laugh'); hud(); store();
+  say(line); if (price) Sound.play('snap'); else if (save.deaths % 3 === 0) Sound.play('laugh'); hud(); boast(Road.award(ROOMS, save)); store(); // some trophies are for dying
 }
 function cleared() {
   mode = 'clear'; timer = 0; irisAt = [s.door.x + .5, s.door.y];
@@ -225,7 +225,7 @@ const LIGHT = { mirror: ['Back to front', 'I built it all back to front today.']
 const enoughDoors = () => Object.keys(save.won).length >= 6, mine = () => save.daily && save.daily.day === today() && save.daily; // what they have done of today's door, if anything
 const inRow = n => n > 1 ? `${n} days running` : '', tomorrow = n => LIGHT[Road.light(n + 1)][0]; // n: the number of today's door
 function daily() {
-  let came = null; if (!mine()) { save.daily = { day: today(), doors: 0, lives: 3, deaths: [0, 0, 0, 0, 0], over: false }; came = Road.turnUp(save, save.daily.day); store(); }
+  let came = null; if (!mine()) { save.daily = { day: today(), doors: 0, lives: 3, deaths: [0, 0, 0, 0, 0], over: false }; came = Road.turnUp(save, save.daily.day); boast(Road.award(ROOMS, save)); store(); }
   const { doors, lives, over } = save.daily, day = Road.daily(ROOMS, save.daily.day);
   if (over) { run = { day, doors, lives }; return finish(); }
   const news = !came ? '' : came.forgiven ? 'You missed a day. I pretended not to notice. Once.' : came.lost ? `Your ${came.lost} days in a row are gone. I ate them.` : came.n % 7 === 0 ? 'A whole week. Do you not have a door to go to? Oh. Right.' : '';
@@ -251,7 +251,7 @@ function cups() {
   const all = Road.trophies(ROOMS, save), n = all.filter(t => t.won).length, { road, loop, day } = save.by, before = save.deaths - road - loop - day;
   mode = 'cups'; show('cups'); $('cups').scrollTop = 0;
   $('cupSay').textContent = n === all.length ? 'All of them. Please find another hobby.' : n ? `${n} of ${all.length}. I dust them. With my tongue.` : 'Empty. It echoes in here.';
-  $('cupList').innerHTML = all.map(t => `<li class="${t.won ? 'won' : ''}">${CUP}<b>${t.name}</b><i>${t.won ? 'Yours' : t.of > 1 ? `${t.n} / ${t.of}` : ''}</i><small>${t.how}</small></li>`).join('');
+  $('cupList').innerHTML = all.map(t => `<li class="${t.won ? 'won' : ''}">${CUP}<b>${t.hid ? '???' : t.name}</b><i>${t.won ? 'Yours' : t.of > 1 && !t.hid ? `${t.n} / ${t.of}` : ''}</i><small>${t.hid ? 'Not telling. You will know when it happens.' : t.how}</small></li>`).join('');
   const have = Object.keys(save.pieces).length; $('bitSay').textContent = have === 5 ? 'All five. You could shut it now. You never did shut it, did you?' : have ? `${have} of 5. I took it apart so you would not notice.` : 'I took it apart. The bits are in the quiet rooms.';
   $('bitList').innerHTML = ROOMS.map((x, r) => [x, r]).filter(([x]) => x.piece).map(([{ name, piece }, r]) => `<li class="${save.pieces[r] ? 'won' : ''}">${iconSvg(piece.icon)}<b>${piece.name}</b><i></i><small>${save.pieces[r] ? piece.tale : save.past[r] ? `Somewhere in ${name}.` : 'Somewhere further on.'}</small></li>`).join('');
   $('numSay').textContent = `${who()[0]}. ${who()[1]}`;

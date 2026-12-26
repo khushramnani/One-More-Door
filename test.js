@@ -85,11 +85,15 @@ function stuck(room, loop, acts) {
   s = Road.upgrade(ROOMS, { ...fresh(), won: Object.fromEntries([...all(0), ...all(1)].map(i => [i, 1])), stars: { 1: 3 }, past: { 0: 1, 1: 1, 2: 1 }, top: 31, bet: { r: 1, n: 5, d: 4, l: 0 } });
   assert.deepEqual(s.stars, { 0: 1, 1: 3 }); assert(!('bet' in s) && Road.open(ROOMS, s, main) && Road.skipped(ROOMS, s, 2));
   // Trophies: worked out from the save, given once, never taken back.
-  const blank = () => ({ ...fresh(), low: {}, got: {}, feats: {}, best: 0, days: 0 }), names = list => list.map(t => t.id).sort(), go = (s, r, d, hint) => { for (const i of all(r)) s.won[i] = 1; s.past[r] = 1; Road.settle(ROOMS, s, r, d, hint); return names(Road.award(ROOMS, s)); };
-  s = blank(); assert.deepEqual(Road.award(ROOMS, s), []); assert.equal(Road.trophies(ROOMS, s).length, 17); assert.equal(new Set(names(Road.trophies(ROOMS, s))).size, 17);
+  const blank = () => ({ ...fresh(), low: {}, got: {}, feats: {}, best: 0, days: 0, deaths: 0, causes: {}, streak: { n: 0, day: '', spare: true } }), names = list => list.map(t => t.id).sort(), go = (s, r, d, hint) => { for (const i of all(r)) s.won[i] = 1; s.past[r] = 1; Road.settle(ROOMS, s, r, d, hint); return names(Road.award(ROOMS, s)); };
+  s = blank(); assert.deepEqual(Road.award(ROOMS, s), []); assert.equal(Road.trophies(ROOMS, s).length, 22); assert.equal(new Set(names(Road.trophies(ROOMS, s))).size, 22);
   assert.deepEqual(go(s, 0, 11), ['first']); assert.deepEqual(go(s, 0, 11), []); // the same go again is no better
   assert.deepEqual(go(s, 0, 10), ['again']); assert.deepEqual(go(s, 1, 12), ['still']); assert.deepEqual(go(s, 1, 0), ['clean', 'climb']); assert.deepEqual(go(s, 2, 5, true), ['hint']);
   s.best = 20; s.days = 5; assert.deepEqual(names(Road.award(ROOMS, s)), ['daily5', 'loop10', 'loop20']); s.best = 0; assert(Road.trophies(ROOMS, s).find(t => t.id === 'loop20').won);
+  const hid = s => names(Road.trophies(ROOMS, s).filter(t => t.hid)); // the secret ones stay secret until they are won
+  s = blank(); assert.deepEqual(hid(s), ['cake', 'hint', 'self', 'still']); s.deaths = 99; s.causes = { teeth: 24, pit: 24, self: 4 }; s.streak.n = 6; assert.deepEqual(Road.award(ROOMS, s), []);
+  s.deaths = 100; let won = Road.award(ROOMS, s); assert.deepEqual([names(won), won[0].hid, won[0].name], [['cake'], false, 'A cake with teeth']); assert.deepEqual(hid(s), ['hint', 'self', 'still']);
+  s.causes = { teeth: 25, pit: 25, self: 5 }; s.streak.n = 7; assert.deepEqual(names(Road.award(ROOMS, s)), ['chew', 'floor', 'self', 'week']); s.streak.n = 1; assert(Road.trophies(ROOMS, s).find(t => t.id === 'week').won);
   s = blank(); s.won[d1] = s.won[d3] = 1; s.past[3] = 1; Road.settle(ROOMS, s, 3, null, true); assert.deepEqual(Road.award(ROOMS, s), []); // walked round a door: nothing for that
   s = blank(); for (let r = 0; r < main; r++) go(s, r, r === 5 ? 12 : 0); assert(!s.got.perfect && s.got.all); assert.deepEqual(go(s, 5, 0), ['again', 'climb', 'perfect']);
 }
