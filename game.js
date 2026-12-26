@@ -156,7 +156,7 @@ function boast(won) { waiting.push(...won); if ($('toast').hidden) card(); }
 function card() { const t = waiting.shift(); $('toast').hidden = true; if (!t) return; $('toast').innerHTML = `${t.icon ? iconSvg(t.icon) : CUP}<span>${t.label || 'Trophy'}<b>${t.name}</b>${t.how}</span>`; $('toast').classList.toggle('low', hand && (mode === 'play' || mode === 'dead')); /* not over his bubble */ $('toast').hidden = false; setTimeout(card, 3200); }
 function verdict({ got, had, d }, doors) { // what the stars nearly were
   const over = got && got < 3 && got >= had ? d - Road.most(got + 1, doors) : 0;
-  return d === null ? 'Stars count from the first door to the last. No short cuts.' : over && over < 5 ? `${plural(over, 'death')} fewer and ${got === 2 ? 'the third star was yours' : 'I could not have kept the second star'}.`
+  return d === null ? 'Stars count from the first door. No short cuts.' : over && over < 5 ? `${plural(over, 'death')} fewer and ${got === 2 ? 'the third star was yours' : 'I could not have kept the second star'}.`
     : d && got > had && Road.most(got, doors) === d ? 'One more death and I would have had that star.' : '';
 }
 // A level is done: the little guy dances, and the dance is filmed as it plays so it can be sent to someone.
@@ -259,7 +259,7 @@ function cups() {
 function leave() { mode = 'map'; show('world'); $('toCups').focus({ preventScroll: true }); }
 function finish(ending = '') {
   const key = ending === 'key', day = run && run.day, all = day && run.doors === 5, was = run && run.was, better = run && !day && run.doors > was;
-  log(); mode = 'end'; Sound.play(run && !all && !better ? 'laugh' : 'win'); Sound.hold(true);
+  log(); mode = 'end'; $('end').querySelector('.imp').dataset.mood = all || better ? 'sulk' : 'laugh'; Sound.play(run && !all && !better ? 'laugh' : 'win'); Sound.hold(true);
   $('endTop').textContent = all ? 'All five. Fine. Tomorrow I will do better.' : day ? 'That was today. One go, I said. Come back tomorrow.' : better ? was ? `A new best. It was ${was}. I was hoping you would fail sooner.` : 'Your first best. It will not last.' : run ? `The loop got you. Your best is ${save.best}.` : key ? 'That was my last key. The house is yours. All of it. You are a:' : 'Fine. Have your door back. I kept the key. You are a:';
   $('endName').textContent = day ? `${run.doors} of 5 doors` : run ? plural(run.doors, 'door') : key ? 'Home owner' : who()[0]; $('endWhy').textContent = key ? 'Nobody has ever got in before. I do not know what happens now. Tea?' : day ? `${Road.squares(save.daily)}` : run ? pick(['So close to nothing.', 'There was always one more.', 'I can do this for ever. Can you?']) : who()[1];
   fill('endList', day ? [['Today', LIGHT[day.mod][0]], ['Deaths', save.daily.deaths.reduce((a, b) => a + b, 0)], ['Lives left', run.lives], ['Days finished', save.days]] : run ? runRows() : [...starRows(), ['Deaths', save.deaths], ...deathRows(), ...(save.skips ? [['Skipped', save.skips]] : [])]);
