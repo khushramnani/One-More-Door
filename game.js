@@ -6,8 +6,8 @@ const KEY = 'one-more-door';
 const LINK = 'https://one-more-door.vercel.app'; // goes with everything they share. Written out, so a test server never sends its own address
 const LAST = ROOMS.findLastIndex(r => !r.bonus); // the last room of the main road
 const name = r => r > LAST ? `Bonus ${r - LAST}` : `Level ${r + 1}`, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-// past: rooms beaten or skipped. low: fewest deaths in one go at a room. room: a room half way through. daily: today's one attempt. by: deaths on the road, in the forever loop and at today's door, counted since version 6. got: trophies given, feats and days: what some of them need. streak: days running at today's door, the last one counted, and whether the free miss is left. pieces: of the front door, by room. runs: the last five in the forever loop.
-let save = { v: 6, past: {}, top: 0, low: {}, by: { road: 0, loop: 0, day: 0 }, got: {}, feats: {}, days: 0, streak: { n: 0, day: '', spare: true }, pieces: {}, runs: [], room: null, daily: null, key: false, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
+// past: rooms beaten or skipped. low: fewest deaths in one go at a room. room: a room half way through. daily: today's one attempt. by: deaths on the road, in the forever loop and at today's door, counted since version 6. got: trophies given, feats and days: what some of them need. streak: days running at today's door, the last one counted, and whether the free miss is left. last: the day they were last here. pieces: of the front door, by room. runs: the last five in the forever loop.
+let save = { v: 6, past: {}, top: 0, low: {}, by: { road: 0, loop: 0, day: 0 }, got: {}, feats: {}, days: 0, streak: { n: 0, day: '', spare: true }, last: '', pieces: {}, runs: [], room: null, daily: null, key: false, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
 try {
   const raw = localStorage.getItem(KEY), old = JSON.parse(raw);
   if (old && !(old.v >= 6)) try { localStorage.setItem(`${KEY}-before-6`, raw); } catch {} // a way back
@@ -638,6 +638,9 @@ function paint() {
   face(c);
 }
 addEventListener('resize', () => { layout(); // also fires when the page is zoomed or the phone is turned
-  if (mode === 'map' && WorldMap.stale) { const a = auto; toMap(WorldMap.chosen); auto = a; } }); // not for height alone: phones resize the page when the address bar slides away, and the map must stay where it was scrolled to
+  if (mode === 'map' && WorldMap.stale) { const a = auto, hi = $('tale').textContent === hello; toMap(WorldMap.chosen); auto = a; if (hi) $('tale').textContent = hello; } }); // not for height alone: phones resize the page when the address bar slides away, and the map must stay where it was scrolled to
 { const had = Road.award(ROOMS, save); if (had.length) { store(); boast(had.length > 1 ? [{ name: `${had.length} trophies`, how: 'You had already earned them. I was hiding them.' }] : had); } } // from before there were trophies
+const away = Road.gap(save.last, today()); save.last = today(); store(); // days since they were last here, NaN the first time
 soundText(); begun() ? toMap() : toTitle(); requestAnimationFrame(frame);
+let hello = ''; // he noticed they were gone. It stays when the phone is turned
+if (away > 0 && begun()) $('tale').textContent = hello = away > 6 ? 'Oh. It is you. I had let your room.' : away > 1 ? `${['Two', 'Three', 'Four', 'Five', 'Six'][away - 2]} days. I counted. I was not worried.` : 'Back already? I had only just tidied up.';
