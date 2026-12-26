@@ -581,5 +581,5 @@ function paint() {
   face(c);
 }
 addEventListener('resize', () => { layout(); // also fires when the page is zoomed or the phone is turned
-  if (mode === 'map') { const a = auto; toMap(WorldMap.chosen); auto = a; } });
+  if (mode === 'map' && WorldMap.stale) { const a = auto; toMap(WorldMap.chosen); auto = a; } }); // not for height alone: phones resize the page when the address bar slides away, and the map must stay where it was scrolled to
 soundText(); begun() ? toMap() : toTitle(); requestAnimationFrame(frame);

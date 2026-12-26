@@ -187,6 +187,6 @@ const WorldMap = (() => {
       if (from !== null) { if (calm.matches) { me = i; scroll(i); } else wait = .45; }
       cb(i); draw(0);
     },
-    draw, get chosen() { return chosen; }
+    draw, get chosen() { return chosen; }, get stale() { return W !== $('map').clientWidth; } // the road is laid out for one width
   };
 })();
