@@ -326,7 +326,7 @@ return [
         objs: [mouth([3, 19], { dur: 3.7 }), mod([0, 19], { wind: 2.4 }), teeth(5, 1), fall(8, 4, [6.4, 12]), teeth(13, 1, [11.4, 14.2]), teeth(16, 1, [14.2, 17])] }]
   },
   {
-    name: 'The spare key', bonus: 70, sound: 'box', tale: 'No. Not that one. That is the key to YOUR door. I need that.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
+    name: 'The spare key', bonus: 60, sound: 'box', tale: 'No. Not that one. That is the key to YOUR door. I need that.', map: [F, E, E, E, E, E, E, E, '#.P..............D.#', F, F],
     loops: [
       { say: 'You want the key? The key does not want you.', dead: ['It bites back when I train it.', 'It ran. You did not run enough.'], tip: 'The key runs to the start, then over the middle. The floor there goes when you take it.', lock: true,
         objs: [teeth(6, 1), key(10, 8, { flee: [{ on: [7.6, 13], to: [2, 8] }, { on: [1, 4.8], to: [10, 6] }] }), fall(9, 3, null, { key: true, dur: .7 }), teeth(14, 1, [12.4, 15.6], { key: true })] },

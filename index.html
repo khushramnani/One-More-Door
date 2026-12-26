@@ -76,7 +76,7 @@
   #panel .imp { width: 112px; height: 98px; margin: -34px 0 0 -4px; flex: none; } #panel div { flex: 1; } #panel p { margin: 0; line-height: 1.25; } #goal { font-size: 14px; opacity: .85; margin-top: 4px !important; } #go { flex: none; padding: 10px 26px; }
   @media (max-width: 480px) and (orientation: portrait) { #panel { gap: 8px; padding-top: 8px; border-radius: 18px 18px 0 0; font-size: 15px; } #goal { font-size: 12px; margin-top: 2px !important; } #go { min-height: 46px; padding: 8px 18px; font-size: 19px; } #panel .imp { width: 72px; height: 63px; margin-top: -26px; } #dance { width: min(100%, 36vh) !important; } }
   @media (prefers-reduced-motion: reduce) { .node.now::before, .gate:not(.now), .gate.fresh, .hold .snap, .big .on, #offer { animation: none; } .hold .snap { opacity: 0; } }
-  #won > div { width: min(100%, 420px); } #dance { width: min(100%, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #share:disabled { opacity: .6; cursor: default; }
+  #won > div { width: min(100%, 420px); } #dance { width: min(100%, 48vh); aspect-ratio: 1; margin: 0 auto; border-radius: 24px; display: block; } #won section { display: grid; gap: 12px; } #wonNote { font-size: 15px; line-height: 1.3; opacity: .85; margin: 0; } #share:disabled { opacity: .6; cursor: default; }
   @media (max-height: 560px) and (orientation: landscape) { #won > div { width: min(100%, 700px); grid-template-columns: auto 1fr; align-items: center; gap: 24px; } #dance { width: min(44vw, 82vh); } }
   @media (max-height: 560px) and (orientation: landscape) { /* too short for one column */
     #menu > div { width: min(100%, 600px); grid-template-columns: auto 1fr; column-gap: 24px; align-items: center; } #menu .imp { grid-row: 1 / span 5; }
@@ -87,8 +87,8 @@
   /* on a phone held sideways the map stays the biggest thing on the map, and the cards leave air around them */
   .hand #panel { width: max-content; max-width: min(560px, 100% - 2 * var(--side)); gap: 10px; padding: 5px 12px max(5px, env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; font-size: 14px; } .hand #goal { font-size: 12px; margin-top: 1px !important; } .hand #go { min-height: 44px; padding: 6px 20px; font-size: 18px; } .hand #panel .imp { width: 64px; height: 56px; margin-top: -20px; }
   .hand #corner .round { width: 44px; min-height: 44px; } .hand #shelf { display: flex; flex-direction: row-reverse; align-items: start; gap: 6px; } .hand #total { min-height: 44px; padding: 0 12px; font-size: 18px; } .hand #total svg { width: 20px; } .hand .chip { padding: 4px 12px; font-size: 13px; } .hand .chip small { font-size: 11px; }
-  .hand #won > div { width: min(100%, 62vh + 360px); gap: 20px; } .hand #dance { width: min(36vw, 62vh); border-radius: 18px; } .hand #won section { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .hand #won section > * { flex: 1 1 100%; } .hand #won section > #bet, .hand #won section > #share { flex: 1 1 40%; font-size: 14px; padding: 6px 10px; }
-  .hand #won button { min-height: 44px; } .hand #won .main { font-size: 19px; padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; }
+  .hand #won > div { width: min(100%, 62vh + 360px); gap: 20px; } .hand #dance { width: min(36vw, 62vh); border-radius: 18px; } .hand #won section { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .hand #won section > * { flex: 1 1 100%; } .hand #won section > #better, .hand #won section > #share { flex: 1 1 40%; font-size: 14px; padding: 6px 10px; }
+  .hand #won button { min-height: 44px; } .hand #won .main { font-size: 19px; padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; } .hand #wonNote { font-size: 13px; }
   #turn { animation: late .2s .35s backwards; } @keyframes late { from { opacity: 0; } } /* where the screen can be turned for them, this never gets seen */
   #turn svg { width: 92px; margin: 0 auto; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; animation: tip 2.4s ease-in-out infinite; } @keyframes tip { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: 90deg; } } @media (prefers-reduced-motion: reduce) { #turn svg { animation: none; rotate: 90deg; } }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -120,9 +120,9 @@
 </div></div>
 <div id="won" class="sheet" hidden><div>
   <canvas id="dance" width="720" height="720" role="img" aria-label="Your little guy dancing"></canvas>
-  <section><div id="wonStars" class="big" role="img"></div><p id="wonSay"></p>
+  <section><div id="wonStars" class="big" role="img"></div><p id="wonSay"></p><p id="wonNote"></p>
   <button id="onward" class="main"></button>
-  <button id="bet" class="quiet"></button>
+  <button id="better" class="quiet"></button>
   <button id="share"></button></section>
 </div></div>
 <div id="end" class="sheet" hidden><div>

@@ -60,7 +60,7 @@ function stuck(room, loop, acts) {
 
 // The road: nobody runs out of places to go, and stars never stand in the way of the last room.
 {
-  const main = ROOMS.filter(r => !r.bonus).length, home = main - 1, fresh = () => ({ past: {}, stars: {}, lost: {}, top: 0 }), list = s => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, s, r));
+  const main = ROOMS.filter(r => !r.bonus).length, home = main - 1, fresh = () => ({ past: {}, stars: {}, lost: {}, won: {}, top: 0 }), list = s => ROOMS.map((_, r) => r).filter(r => Road.open(ROOMS, s, r));
   assert(ROOMS.every((r, i) => !!r.bonus === i >= main), 'bonus rooms go last');
   assert.deepEqual(list(fresh()), [0, 1, 2]);
   let s = fresh(); s.past[0] = 1; assert.deepEqual(list(s), [0, 1, 2, 3]); // a win opens one more
@@ -70,7 +70,18 @@ function stuck(room, loop, acts) {
   s = fresh(); s.lost[20] = 3; assert(Road.open(ROOMS, s, 20) && !Road.open(ROOMS, s, 19)); // been there already
   s = fresh(); s.stars = { 0: 3 }; s.top = 30; assert(Road.open(ROOMS, s, main) && !Road.open(ROOMS, s, main + 1));
   assert(ROOMS.every(r => !r.bonus || r.bonus <= main * 3), 'the main road alone has enough stars');
-  assert.deepEqual([0, 3, 4, 11, 12].map(Road.earned), [3, 3, 2, 2, 1]); for (let d = 4; d < 60; d++) assert(Road.stake(d) >= 5 && (d < 10 || Road.stake(d) < d));
+  for (const [doors, want] of [[2, [3, 3, 2, 2, 1]], [3, [3, 3, 2, 2, 1]], [4, [3, 3, 2, 2, 1]]]) assert.deepEqual([0, doors, doors + 1, doors * 4 - 1, doors * 4].map(d => Road.earned(d, doors)), want);
+  // Stars: a worse go never costs any, a better one adds only the difference, and a skipped door is not a beaten one.
+  const all = r => { const from = ROOMS.slice(0, r).reduce((n, x) => n + x.loops.length, 0); return ROOMS[r].loops.map((_, l) => from + l); }, beat = (s, r, d) => { for (const i of all(r)) s.won[i] = 1; s.past[r] = 1; return Road.settle(ROOMS, s, r, d); };
+  s = { ...fresh(), won: {}, low: {} }; assert.equal(beat(s, 0, 40).got, 1); assert.equal(Road.stars(s), 1);
+  let p = beat(s, 0, 0); assert.deepEqual([p.got, p.had, p.low, s.stars[0], s.low[0]], [3, 1, 40, 3, 0]);
+  p = beat(s, 0, 40); assert.deepEqual([p.got, p.had, s.stars[0], s.low[0]], [1, 3, 3, 0]);
+  s = { ...fresh(), won: {}, low: {} }; const [d1, d2, d3] = all(3); s.won[d1] = s.won[d3] = 1; s.past[3] = 1; assert.equal(Road.settle(ROOMS, s, 3, null).got, 0); assert(Road.skipped(ROOMS, s, 3) && !s.stars[3]); // walked round the middle door
+  s.won[d2] = 1; assert(!Road.skipped(ROOMS, s, 3)); assert.equal(Road.settle(ROOMS, s, 3, null).got, 1); assert.equal(s.low[3], undefined); // came back for it
+  assert(!Road.skipped(ROOMS, s, 4)); // never been there
+  // An old save keeps everything, a bet that was running costs nothing, and a room with every door beaten has its star.
+  s = Road.upgrade(ROOMS, { ...fresh(), won: Object.fromEntries([...all(0), ...all(1)].map(i => [i, 1])), stars: { 1: 3 }, past: { 0: 1, 1: 1, 2: 1 }, top: 31, bet: { r: 1, n: 5, d: 4, l: 0 } });
+  assert.deepEqual(s.stars, { 0: 1, 1: 3 }); assert(!('bet' in s) && Road.open(ROOMS, s, main) && Road.skipped(ROOMS, s, 2));
 }
 
 let bad = 0;
