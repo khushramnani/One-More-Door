@@ -6,8 +6,8 @@ const KEY = 'one-more-door';
 const LINK = 'https://one-more-door.vercel.app'; // goes with everything they share. Written out, so a test server never sends its own address
 const LAST = ROOMS.findLastIndex(r => !r.bonus); // the last room of the main road
 const name = r => r > LAST ? `Bonus ${r - LAST}` : `Level ${r + 1}`, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-// past: rooms beaten or skipped. low: fewest deaths in one go at a room. room: a room half way through. daily: today's one attempt. by: deaths on the road, in the forever loop and at today's door, counted since version 6. got: trophies given, feats and days: what some of them need. pieces: of the front door, by room. runs: the last five in the forever loop.
-let save = { v: 6, past: {}, top: 0, low: {}, by: { road: 0, loop: 0, day: 0 }, got: {}, feats: {}, days: 0, pieces: {}, runs: [], room: null, daily: null, key: false, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
+// past: rooms beaten or skipped. low: fewest deaths in one go at a room. room: a room half way through. daily: today's one attempt. by: deaths on the road, in the forever loop and at today's door, counted since version 6. got: trophies given, feats and days: what some of them need. streak: days running at today's door, the last one counted, and whether the free miss is left. pieces: of the front door, by room. runs: the last five in the forever loop.
+let save = { v: 6, past: {}, top: 0, low: {}, by: { road: 0, loop: 0, day: 0 }, got: {}, feats: {}, days: 0, streak: { n: 0, day: '', spare: true }, pieces: {}, runs: [], room: null, daily: null, key: false, won: {}, seen: {}, stage: 0, max: 0, deaths: 0, skips: 0, lost: {}, causes: {}, habits: {}, paths: {}, stars: {}, idle: 0, best: 0, music: true, sound: true, done: false };
 try {
   const raw = localStorage.getItem(KEY), old = JSON.parse(raw);
   if (old && !(old.v >= 6)) try { localStorage.setItem(`${KEY}-before-6`, raw); } catch {} // a way back
@@ -223,11 +223,13 @@ function draw1() {
 const today = () => new Date().toLocaleDateString('en-CA'); // 2026-12-25
 const LIGHT = { mirror: ['Back to front', 'I built it all back to front today.'], dark: ['Lights out', 'I am saving electricity today.'], flip: ['Upside down', 'I hung the house the wrong way up today.'], tilt: ['All at sea', 'The house is a boat today. Do not ask.'] };
 const enoughDoors = () => Object.keys(save.won).length >= 6, mine = () => save.daily && save.daily.day === today() && save.daily; // what they have done of today's door, if anything
+const inRow = n => n > 1 ? `${n} days running` : '', tomorrow = n => LIGHT[Road.light(n + 1)][0]; // n: the number of today's door
 function daily() {
-  if (!mine()) { save.daily = { day: today(), doors: 0, lives: 3, deaths: [0, 0, 0, 0, 0], over: false }; store(); }
+  let came = null; if (!mine()) { save.daily = { day: today(), doors: 0, lives: 3, deaths: [0, 0, 0, 0, 0], over: false }; came = Road.turnUp(save, save.daily.day); store(); }
   const { doors, lives, over } = save.daily, day = Road.daily(ROOMS, save.daily.day);
   if (over) { run = { day, doors, lives }; return finish(); }
-  forever({ day, doors, lives }); say(LIGHT[day.mod][1], ROOMS[at.r].loops[at.l].say);
+  const news = !came ? '' : came.forgiven ? 'You missed a day. I pretended not to notice. Once.' : came.lost ? `Your ${came.lost} days in a row are gone. I ate them.` : came.n % 7 === 0 ? 'A whole week. Do you not have a door to go to? Oh. Right.' : '';
+  forever({ day, doors, lives }); say(news || LIGHT[day.mod][1], ROOMS[at.r].loops[at.l].say);
 }
 // The last five goes at the forever loop.
 function log() {
@@ -264,7 +266,7 @@ function finish(ending = '') {
   log(); mode = 'end'; $('end').querySelector('.imp').dataset.mood = all || better ? 'sulk' : 'laugh'; Sound.play(run && !all && !better ? 'laugh' : 'win'); Sound.hold(true);
   $('endTop').textContent = all ? 'All five. Fine. Tomorrow I will do better.' : day ? 'That was today. One go, I said. Come back tomorrow.' : better ? was ? `A new best. It was ${was}. I was hoping you would fail sooner.` : 'Your first best. It will not last.' : run ? `The loop got you. Your best is ${save.best}.` : key ? 'That was my last key. The house is yours. All of it. You are a:' : 'Fine. Have your door back. I kept the key. You are a:';
   $('endName').textContent = day ? `${run.doors} of 5 doors` : run ? plural(run.doors, 'door') : key ? 'Home owner' : who()[0]; $('endWhy').textContent = key ? 'Nobody has ever got in before. I do not know what happens now. Tea?' : day ? `${Road.squares(save.daily)}` : run ? pick(['So close to nothing.', 'There was always one more.', 'I can do this for ever. Can you?']) : who()[1];
-  fill('endList', day ? [['Today', LIGHT[day.mod][0]], ['Deaths', save.daily.deaths.reduce((a, b) => a + b, 0)], ['Lives left', run.lives], ['Days finished', save.days]] : run ? runRows() : [...starRows(), ['Deaths', save.deaths], ...deathRows(), ...(save.skips ? [['Skipped', save.skips]] : [])]);
+  fill('endList', day ? [['Today', LIGHT[day.mod][0]], ['Deaths', save.daily.deaths.reduce((a, b) => a + b, 0)], ['Lives left', run.lives], ['Days finished', save.days], ...(save.streak.n ? [['Days in a row', save.streak.n]] : []), ['Tomorrow', tomorrow(day.n)]] : run ? runRows() : [...starRows(), ['Deaths', save.deaths], ...deathRows(), ...(save.skips ? [['Skipped', save.skips]] : [])]);
   $('again').textContent = day ? 'Forever loop' : run ? 'One more try' : 'One more door';
   $('copy').textContent = 'Share my result'; show('end'); $('again').focus();
 }
@@ -274,10 +276,10 @@ function toTitle() { // only ever seen on the first visit: after that the map is
   run = null; at = STAGES[save.stage]; look(); attempt(); mode = 'title'; mood = 'idle'; iris = 1; spin = 0; show('title'); Sound.hold(true);
 }
 function shelf() { // the corner of the map: stars, and two things to do besides the road
-  const ok = enoughDoors(), need = 6 - Object.keys(save.won).length, row = (id, title, small, lock) => { $(id).innerHTML = `${title}<small>${lock ? `${LOCK}${lock}` : small}</small>`; $(id).classList.toggle('shut', !!lock); }, d = mine(), left = Road.until(save);
+  const ok = enoughDoors(), need = 6 - Object.keys(save.won).length, row = (id, title, small, lock) => { $(id).innerHTML = `${title}<small>${lock ? `${LOCK}${lock}` : small}</small>`; $(id).classList.toggle('shut', !!lock); }, d = mine(), left = Road.until(save), { n: no, mod } = Road.daily(ROOMS, today()), streak = inRow(Road.running(save, today()));
   const extra = ROOMS[shutRoom()], n = Road.stars(save), of = extra ? extra.bonus : ROOMS.length * 3, opens = extra ? `opens ${extra.name}` : ''; // the nearest goal: the total of all stars looks too far away
   $('total').innerHTML = `${starSvg(1)}<span>${n} / ${of}${opens && `<small>${opens}</small>`}</span>`; $('total').style.setProperty('--p', n / of); $('total').setAttribute('aria-label', `${n} of ${of} stars${opens && `, ${opens}`}`);
-  row('today', "Today's door", !d ? LIGHT[Road.daily(ROOMS, today()).mod][0] : d.over || !d.deaths ? `Done: ${d.doors} of 5` : `${d.doors} of 5, ${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left`, left && `${left} more ${left === 1 ? 'level' : 'levels'}`); row('forever', 'Forever loop', save.best ? `Your best is ${save.best}` : 'How far can you get?', !ok && `${need} more ${need === 1 ? 'door' : 'doors'}`);
+  row('today', "Today's door", !d ? LIGHT[mod][0] + (streak && ` · ${streak}`) : d.over || !d.deaths ? `Done: ${d.doors} of 5 · tomorrow: ${tomorrow(no).toLowerCase()}` : `${d.doors} of 5, ${d.lives} ${d.lives === 1 ? 'life' : 'lives'} left`, left && `${left} more ${left === 1 ? 'level' : 'levels'}`); row('forever', 'Forever loop', save.best ? `Your best is ${save.best}` : 'How far can you get?', !ok && `${need} more ${need === 1 ? 'door' : 'doors'}`);
   const all = Road.trophies(ROOMS, save); $('toCups').innerHTML = `Trophies<small>${all.filter(t => t.won).length} of ${all.length}</small>`;
 }
 // The map. from = the stage just finished, so the little guy walks on to the next door.
@@ -349,7 +351,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 $('play').onclick = () => play(); // the first visit goes straight into the first level
 $('go').onclick = () => { save.stage = WorldMap.chosen; store(); play(); }; $('toMap').onclick = $('home').onclick = () => toMap();
 const teased = f => () => { if (enoughDoors()) f(); else $('tale').textContent = 'That is for people who have beaten six doors.'; };
-$('forever').onclick = teased(() => forever()); $('again').onclick = () => forever(); $('today').onclick = () => { if (Road.until(save)) $('tale').textContent = 'That is for people who got through the first ten levels.'; else if (mine() && !mine().deaths) $('tale').textContent = 'One go a day. You had it. It was not pretty.'; else daily(); }; // no deaths written down: played before version 6
+$('forever').onclick = teased(() => forever()); $('again').onclick = () => forever(); $('today').onclick = () => { if (Road.until(save)) $('tale').textContent = `That is for people who got through the first ${Road.SOON} levels.`; else if (mine() && !mine().deaths) $('tale').textContent = `One go a day. You had it. Tomorrow it is ${tomorrow(Road.daily(ROOMS, today()).n).toLowerCase()}.`; else daily(); }; // no deaths written down: played before version 6
 for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (mode !== 'title') Sound.start(); }); // the map can be the first thing on screen, and sound has to wait for a touch
 for (const k of ['pointerdown', 'wheel']) $('map').addEventListener(k, stay, { passive: true }); // looking round the map: no hurry
 $('retry').onclick = () => { $('retry').blur(); mode === 'play' ? attempt() : hurry(); }; $('share').onclick = share;
@@ -362,7 +364,7 @@ const soundText = () => { for (const b of document.querySelectorAll('[data-k]'))
 const toggle = k => { save[k] = !save[k]; soundText(); store(); };
 for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => toggle(b.dataset.k);
 $('copy').onclick = async () => {
-  const day = run && run.day, text = (day ? `One More Door, day ${day.n}: ${LIGHT[day.mod][0].toLowerCase()}\n${Road.squares(save.daily)} ${run.doors} of 5 doors, ${run.lives ? `${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : 'no lives left'}\n${run.doors === 5 ? 'The devil is sulking. Your turn.' : 'The devil wins. Your turn.'}` : run ? `One More Door: I got through ${plural(run.doors, 'door')} in the forever loop.` : save.key && $('endName').textContent === 'Home owner' ? `I got the spare key in One More Door. ${Road.stars(save)} stars, ${save.deaths} deaths.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`) + '\n' + LINK;
+  const day = run && run.day, text = (day ? `One More Door, day ${day.n}: ${LIGHT[day.mod][0].toLowerCase()}\n${Road.squares(save.daily)} ${run.doors} of 5 doors, ${run.lives ? `${run.lives} ${run.lives === 1 ? 'life' : 'lives'} left` : 'no lives left'}${save.streak.n > 1 ? `, ${inRow(save.streak.n)}` : ''}\n${run.doors === 5 ? 'The devil is sulking. Your turn.' : 'The devil wins. Your turn.'}` : run ? `One More Door: I got through ${plural(run.doors, 'door')} in the forever loop.` : save.key && $('endName').textContent === 'Home owner' ? `I got the spare key in One More Door. ${Road.stars(save)} stars, ${save.deaths} deaths.` : `One More Door says I am a "${$('endName').textContent}" after ${save.deaths} deaths. ${$('endWhy').textContent}`) + '\n' + LINK;
   if (touch && navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Could not copy'; }
 };

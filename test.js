@@ -105,6 +105,14 @@ function stuck(room, loop, acts) {
   assert.equal(met.size, pool.length); assert.equal(mods.size, 4);
   const past = {}; for (let r = 0; r < Road.SOON; r++) { assert.equal(Road.until({ past }), Road.SOON - r); past[r] = 1; } assert.equal(Road.until({ past }), 0);
   assert.equal(Road.squares({ doors: 2, deaths: [0, 1, 2, 0, 0], over: true }), '🟩🟨🟥⬛⬛'); assert.equal(Road.squares({ doors: 5, deaths: [0, 0, 0, 0, 2], over: true }), '🟩🟩🟩🟩🟨');
+  // Days running: turning up counts, one miss is forgiven, and the next one is not until a week is full.
+  const on = n => new Date(Date.UTC(2026, 11, 26 + n)).toISOString().slice(0, 10), run = (...days) => { const s = { streak: { n: 0, day: '', spare: true } }; let r; for (const d of days) r = Road.turnUp(s, on(d)); return { ...r, spare: s.streak.spare, s }; }, is = (r, n, forgiven, lost, spare) => assert.deepEqual([r.n, r.forgiven, r.lost, r.spare], [n, forgiven, lost, spare]);
+  is(run(0), 1, false, 0, true); is(run(0, 1, 2, 3), 4, false, 0, true); is(run(0, 1, 1), 2, false, 0, true);
+  is(run(0, 1, 3), 3, true, 0, false); is(run(0, 1, 3, 3), 3, false, 0, false); // the same day again forgives nothing twice
+  is(run(0, 1, 3, 5), 1, false, 3, true); is(run(0, 1, 4), 1, false, 0, true); is(run(0, 1, 2, 5), 1, false, 3, true); is(run(0, 1, 2, 1), 1, false, 3, true); // the last one: a clock set back
+  is(run(0, 1, 3, 4, 5, 6), 6, false, 0, false); is(run(0, 1, 3, 4, 5, 6, 7), 7, false, 0, true); is(run(0, 1, 3, 4, 5, 6, 7, 9), 8, true, 0, false); is(run(0, 1, 2, 3, 4, 5, 7), 7, true, 0, true);
+  assert.equal(Road.running({ streak: { n: 0, day: '', spare: true } }, on(0)), 0); assert.deepEqual([1, 2, 3, 4, 0].map(d => Road.running(run(0, 1).s, on(d))), [2, 2, 2, 0, 0]); assert.deepEqual([3, 4, 5].map(d => Road.running(run(0, 1, 3).s, on(d))), [3, 3, 0]);
+  for (let i = -3; i < 9; i++) assert.equal(Road.light(Road.daily(ROOMS, on(i)).n + 1), Road.daily(ROOMS, on(i + 1)).mod); // what he says about tomorrow is true
 }
 
 let bad = 0;

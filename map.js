@@ -49,12 +49,22 @@ const Road = {
   },
   // Today's door: five doors, one each from five of the first rooms, easy ones first, and one trick of the light that changes the picture but never the rules.
   // Worked out from the date alone, so everybody gets the same. No anvils: they have to land on the devil, and he does not turn round with the room.
-  SOON: 10, MODS: ['mirror', 'dark', 'flip', 'tilt'],
+  SOON: 6, MODS: ['mirror', 'dark', 'flip', 'tilt'],
+  light: n => Road.MODS[(n % 4 + 4) % 4], // the trick of the light on day n
   daily(rooms, day) {
     let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) + 1 | 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
     const n = Math.round((Date.parse(day) - Date.parse('2026-12-25')) / 864e5), pool = rooms.slice(0, Road.SOON).map((x, r) => ({ r, k: rnd(), l: x.loops.map((d, l) => ({ l, k: rnd(), no: d.objs.some(o => o.k === 'anvil') })).filter(d => !d.no).sort((a, b) => a.k - b.k)[0].l }));
-    return { n, mod: Road.MODS[(n % 4 + 4) % 4], doors: pool.sort((a, b) => a.k - b.k).slice(0, 5).sort((a, b) => a.r - b.r).map(({ r, l }) => ({ r, l })) };
+    return { n, mod: Road.light(n), doors: pool.sort((a, b) => a.k - b.k).slice(0, 5).sort((a, b) => a.r - b.r).map(({ r, l }) => ({ r, l })) };
+  },
+  // Days running at today's door. Turning up counts, winning does not, and one missed day is forgiven: the spare comes back with every full week.
+  gap: (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5), // whole days, NaN when there is no first day
+  running(save, day) { const { n, day: was, spare } = save.streak, gap = Road.gap(was, day); return gap === 0 || gap === 1 || (gap === 2 && spare) ? n : 0; },
+  turnUp(save, day) {
+    const old = save.streak, gap = Road.gap(old.day, day), kept = Road.running(save, day), n = kept + 1, forgiven = !!kept && gap === 2;
+    if (gap === 0) return { n: old.n, forgiven: false, lost: 0 };
+    save.streak = { n, day, spare: !kept || n % 7 === 0 || (old.spare && !forgiven) };
+    return { n, forgiven, lost: !kept && old.n > 2 ? old.n : 0 };
   },
   until: save => Array.from({ length: Road.SOON }, (_, r) => r).filter(r => !save.past[r]).length, // rooms to go before today's door opens: nobody should meet a trap there for the first time
   squares: ({ doors, deaths, over }) => deaths.map((n, i) => i < doors ? n ? '🟨' : '🟩' : over && i === doors ? '🟥' : '⬛').join(''),
