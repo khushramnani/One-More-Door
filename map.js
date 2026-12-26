@@ -9,9 +9,13 @@ const Road = {
   finished(rooms, save, r) { const from = rooms.slice(0, r).reduce((n, x) => n + x.loops.length, 0); return rooms[r].loops.every((_, l) => save.won[from + l]); },
   skipped: (rooms, save, r) => !!save.past[r] && !Road.finished(rooms, save, r),
   // The end of a room. deaths = null when it was not played from its first door to its last: that never earns more than the one star for having beaten every door.
-  settle(rooms, save, r, deaths) {
+  settle(rooms, save, r, deaths, hinted) {
     const had = save.stars[r] || 0, low = save.low[r], got = deaths !== null ? Road.earned(deaths, rooms[r].loops.length) : !had && Road.finished(rooms, save, r) ? 1 : 0;
     if (got > had) save.stars[r] = got;
+    if (Road.finished(rooms, save, r)) { // deeds a save does not show afterwards
+      const did = { climb: had === 1 && got === 3, again: (had && got > had) || (deaths !== null && deaths < low), still: deaths > 11, hint: hinted };
+      for (const k in did) if (did[k]) save.feats[k] = 1;
+    }
     if (deaths !== null) save.low[r] = Math.min(low ?? deaths, deaths);
     return { got, had, low, d: deaths };
   },
@@ -20,6 +24,29 @@ const Road = {
     rooms.forEach((_, r) => { if (!save.stars[r] && Road.finished(rooms, save, r)) save.stars[r] = 1; });
     return save;
   },
+  // Trophies are worked out from the save, so there is nothing to keep in step. save.got = the ones already given: those stay.
+  trophies(rooms, save) {
+    const count = f => rooms.filter((x, r) => f(x, r)).length, main = count(x => !x.bonus), beaten = count((x, r) => !x.bonus && Road.finished(rooms, save, r)), f = save.feats;
+    return [
+      ['first', 'First step', 'Beat a level.', beaten, 1],
+      ['some', 'Getting somewhere', 'Beat 5 levels.', beaten, 5],
+      ['more', 'House explorer', 'Beat 15 levels.', beaten, 15],
+      ['all', 'The long way out', 'Beat every level on the road.', beaten, main],
+      ['clean', 'Untouched', 'Beat a level without dying.', count((_, r) => save.low[r] === 0), 1],
+      ['threes', 'Perfectionist', 'Get three stars on 10 levels.', count((_, r) => save.stars[r] === 3), 10],
+      ['stars', 'Star collector', 'Have 50 stars.', Road.stars(save), 50],
+      ['climb', 'No more mistakes', 'Take a level from one star to three.', f.climb, 1],
+      ['perfect', 'Nothing left to break', 'Get three stars on every level on the road.', count((x, r) => !x.bonus && save.stars[r] === 3), main],
+      ['still', 'Still here?', 'Beat a level after 12 deaths or more.', f.still, 1],
+      ['again', 'One more time', 'Beat your own best on a level.', f.again, 1],
+      ['hint', 'Never give up', 'Ask for the trick, then beat the level.', f.hint, 1],
+      ['daily5', 'Regular customer', "Get through five of today's doors, on 5 days.", save.days, 5],
+      ['daily20', 'Dedicated', "Get through five of today's doors, on 20 days.", save.days, 20],
+      ['loop10', 'Endless trouble', 'Get through 10 doors in the forever loop.', save.best, 10],
+      ['loop20', 'Unstoppable', 'Get through 20 doors in the forever loop.', save.best, 20]
+    ].map(([id, name, how, n, of]) => ({ id, name, how, of, n: Math.min(n || 0, of), won: !!save.got[id] || n >= of }));
+  },
+  award(rooms, save) { const won = Road.trophies(rooms, save).filter(t => t.won && !save.got[t.id]); for (const t of won) save.got[t.id] = 1; return won; },
   open(rooms, save, r) {
     if (rooms[r].bonus) return Math.max(save.top || 0, Road.stars(save)) >= rooms[r].bonus;
     const main = rooms.map((_, i) => i).filter(i => !rooms[i].bonus), home = main[main.length - 1];

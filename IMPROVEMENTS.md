@@ -207,8 +207,11 @@ Cut down from a longer ChatGPT spec after checking it against the code.
    The bet became a free "Again for 3 stars". Skipped rooms are marked on the map.
    Save is version 6; the old save is kept under `one-more-door-before-6`.
    Deaths per mode (`save.by`) are counted from version 6 on: older ones cannot be split.
-2. **Trophies and stats.** 15 trophies worked out from the save, a stats page that
-   reuses the list on the ending screen. Perfect campaign is 84 stars.
+2. **Trophies and stats (built 2026-12-26).** 16 trophies worked out from the save
+   (`Road.trophies`): the 15 of the spec, and three stars on all 28 levels of the road.
+   Trophy room and numbers are one page, opened from the map. A card at the top tells
+   of a new trophy without stopping the game. A day counts for the daily trophies once
+   five of its doors are done.
 3. **Daily door.** The same five doors for everybody, picked from the first 10 rooms
    and open after those. Modifiers that only change the picture: mirror, dark,
    upside down, tilt. Local midnight. Reloading must not use up the day's go.

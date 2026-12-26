@@ -91,6 +91,10 @@
   .hand #won button { min-height: 44px; } .hand #won .main { font-size: 19px; padding: 8px 14px; } .hand #won .big svg { width: clamp(30px, 11vh, 44px); } .hand #wonSay { font-size: 15px; } .hand #wonNote { font-size: 13px; }
   #turn { animation: late .2s .35s backwards; } @keyframes late { from { opacity: 0; } } /* where the screen can be turned for them, this never gets seen */
   #turn svg { width: 92px; margin: 0 auto; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; animation: tip 2.4s ease-in-out infinite; } @keyframes tip { 0%, 25% { rotate: 0deg; } 60%, 100% { rotate: 90deg; } } @media (prefers-reduced-motion: reduce) { #turn svg { animation: none; rotate: 90deg; } }
+  #cups > div { width: min(100%, 860px); } #cups h2 + p { opacity: .85; } #cups h2:not(:first-child) { margin-top: 20px; } #cupList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+  #cupList li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; align-content: center; gap: 2px 12px; padding: 10px 14px; border-radius: 14px; background: #ffffff14; text-align: left; line-height: 1.25; } #cupList svg { width: 34px; grid-row: 1 / 3; fill: #ffffff45; } #cupList b { font: 400 18px/1.1 "Lilita One", "Arial Black", sans-serif; } #cupList small { grid-column: 2 / 4; font-size: 14px; opacity: .85; } #cupList i { font-style: normal; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #cupList .won { background: #ffffff2e; } #cupList .won svg { fill: var(--a); } #numbers { width: min(100%, 420px); margin: 0 auto; } #cupBack { position: sticky; bottom: 0; width: min(100%, 420px); margin: 8px auto 0; }
+  #toast { position: fixed; z-index: 60; top: var(--top); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 2 * var(--side)); padding: 8px 18px 8px 12px; border-radius: 18px; background: #fff; color: #1c0716; pointer-events: none; font-size: 14px; line-height: 1.2; box-shadow: 0 6px 20px #0005; animation: drop .4s cubic-bezier(.3, 1.6, .5, 1); } #toast svg { width: 32px; flex: none; fill: #e0a100; } #toast b { display: block; font: 400 19px/1.1 "Lilita One", "Arial Black", sans-serif; } @keyframes drop { from { transform: translateY(-120%); } } @media (prefers-reduced-motion: reduce) { #toast { animation: none; } }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; text-align: left; } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
 </head>
@@ -109,7 +113,7 @@
 <div id="world" hidden>
   <div id="map"><div id="land"></div></div>
   <div id="corner" class="icons"></div>
-  <div id="shelf"><p id="total"></p><button id="today" class="chip"></button><button id="forever" class="chip"></button></div>
+  <div id="shelf"><p id="total"></p><button id="today" class="chip"></button><button id="forever" class="chip"></button><button id="toCups" class="chip"></button></div>
   <div id="panel"><canvas class="imp"></canvas><div><p id="tale"></p><p id="goal"></p></div><button id="go" class="main">Play</button></div>
 </div>
 <div id="menu" class="sheet" hidden><div>
@@ -131,6 +135,14 @@
   <button id="copy">Share my result</button>
   <button id="home" class="quiet">Map</button>
 </div></div>
+<div id="cups" class="sheet" hidden><div>
+  <h2>Trophy room</h2><p id="cupSay"></p>
+  <ul id="cupList"></ul>
+  <h2>Your numbers</h2><p id="numSay"></p>
+  <dl id="numbers"></dl>
+  <button id="cupBack" class="main">Map</button>
+</div></div>
+<div id="toast" role="status" hidden></div>
 <div id="turn" class="sheet" hidden><div>
   <canvas class="imp"></canvas><h2>Turn your phone</h2><p>I need more room to be horrible.</p>
   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.800h2"/></svg>
